@@ -75,10 +75,28 @@ function authenticateToken(req, res, next) {
     const authHeader = req.headers['authorization'];
     const token = authHeader && authHeader.split(' ')[1];
 
-    if (!token) return res.sendStatus(401);
+    if (!token || token === 'null' || token === 'undefined') {
+        return res.status(401).json({
+            erro: 'Você não está logado. Faça login novamente.',
+            codigo: 'TOKEN_AUSENTE'
+        });
+    }
 
     jwt.verify(token, SECRET_KEY, (err, user) => {
-        if (err) return res.sendStatus(403);
+        if (err) {
+            if (err.name === 'TokenExpiredError') {
+                return res.status(401).json({
+                    erro: 'Sua sessão expirou. Faça login novamente.',
+                    codigo: 'TOKEN_EXPIRADO'
+                });
+            }
+
+            return res.status(401).json({
+                erro: 'Sessão inválida. Faça login novamente.',
+                codigo: 'TOKEN_INVALIDO'
+            });
+        }
+
         req.user = user;
         next();
     });
@@ -142,6 +160,51 @@ app.post('/afiliado/login', async (req, res) => {
             telefone: afiliado.telefone
         });
     } catch (error) { res.status(500).json({ erro: "Erro no servidor" }); }
+});
+
+// Renova o token do afiliado enquanto a sessão ainda for válida
+app.post('/afiliado/renovar-token', authenticateToken, async (req, res) => {
+    if (req.user.role !== 'afiliado') {
+        return res.status(403).json({ erro: 'Acesso permitido apenas para afiliados.' });
+    }
+
+    try {
+        const afiliado = await prisma.afiliado.findUnique({
+            where: { id: req.user.id },
+            select: {
+                id: true,
+                nome: true,
+                codigo: true,
+                margem: true,
+                telefone: true,
+                aprovado: true
+            }
+        });
+
+        if (!afiliado || !afiliado.aprovado) {
+            return res.status(401).json({
+                erro: 'Conta de afiliado indisponível.',
+                codigo: 'TOKEN_INVALIDO'
+            });
+        }
+
+        const novoToken = jwt.sign(
+            { id: afiliado.id, role: 'afiliado' },
+            SECRET_KEY,
+            { expiresIn: '30d' }
+        );
+
+        res.json({
+            token: novoToken,
+            nome: afiliado.nome,
+            codigo: afiliado.codigo,
+            margem: afiliado.margem,
+            telefone: afiliado.telefone
+        });
+    } catch (e) {
+        console.error('Erro ao renovar token do afiliado:', e);
+        res.status(500).json({ erro: 'Erro ao renovar sessão.' });
+    }
 });
 
 // ============================================================
@@ -310,6 +373,10 @@ app.get('/afiliado/dashboard', authenticateToken, async (req, res) => {
 
 // 1. O nome da rota TEM que ser '/afiliado/orcamentos' para bater com o script.js
 app.post('/afiliado/orcamentos', authenticateToken, async (req, res) => {
+    if (req.user.role !== 'afiliado') {
+        return res.status(403).json({ erro: 'Acesso restrito a afiliados.' });
+    }
+
     try {
         // 2. Adicionei 'clienteDoc' aqui para receber o CPF vindo do site
         const { nome, itens, total, clienteDoc } = req.body;
@@ -339,13 +406,19 @@ app.post('/afiliado/orcamentos', authenticateToken, async (req, res) => {
 });
 
 app.get('/afiliado/orcamentos', authenticateToken, async (req, res) => {
+    if (req.user.role !== 'afiliado') {
+        return res.status(403).json({ erro: 'Acesso restrito a afiliados.' });
+    }
+
     try {
         const orcamentos = await prisma.orcamento.findMany({
             where: { afiliadoId: req.user.id },
             orderBy: { createdAt: 'desc' }
         });
         res.json(orcamentos);
-    } catch (e) { res.status(500).json({ erro: "Erro ao buscar orçamentos." }); }
+    } catch (e) { 
+        res.status(500).json({ erro: "Erro ao buscar orçamentos." }); 
+    }
 });
 
 app.delete('/orcamentos/:id', authenticateToken, async (req, res) => {

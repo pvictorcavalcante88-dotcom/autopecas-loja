@@ -1147,6 +1147,116 @@ app.get('/admin/produtos', authenticateToken, async (req, res) => {
     }
 });
 
+// ============================================================
+// 📋 ABA DE FALTAS (ESTOQUE <= 0)
+// ============================================================
+
+// 1. Listar produtos em falta (com paginação, busca e opção ?all=true para lista de compras)
+app.get('/admin/faltas', authenticateToken, async (req, res) => {
+    if (!req.user || req.user.role !== 'admin') return res.sendStatus(403);
+
+    try {
+        const pagina = Math.max(1, parseInt(req.query.page, 10) || 1);
+        const limite = 50;
+        const pular = (pagina - 1) * limite;
+        const search = (req.query.search || '').trim();
+        const todos = req.query.all === 'true';
+
+        // Filtro obrigatório: estoque zerado ou negativo
+        const condicoesAnd = [{ estoque: { lte: 0 } }];
+
+        if (search) {
+            const termos = search.split(/\s+/);
+            termos.forEach(termo => {
+                const blocoOr = [
+                    { titulo: { contains: termo, mode: 'insensitive' } },
+                    { referencia: { contains: termo, mode: 'insensitive' } },
+                    { sku: { contains: termo, mode: 'insensitive' } },
+                    { carros: { contains: termo, mode: 'insensitive' } },
+                    { fabricante: { contains: termo, mode: 'insensitive' } },
+                    { categoria: { contains: termo, mode: 'insensitive' } }
+                ];
+
+                if (/^\d+$/.test(termo)) {
+                    blocoOr.push({ id: parseInt(termo, 10) });
+                }
+
+                condicoesAnd.push({ OR: blocoOr });
+            });
+        }
+
+        const whereClause = { AND: condicoesAnd };
+
+        // Se vier ?all=true, devolve todos sem paginação (para gerar a lista da distribuidora)
+        if (todos) {
+            const faltas = await prisma.produto.findMany({
+                where: whereClause,
+                orderBy: { titulo: 'asc' }
+            });
+            return res.json({ data: faltas, total: faltas.length });
+        }
+
+        const [total, somaCusto, faltas] = await prisma.$transaction([
+            prisma.produto.count({ where: whereClause }),
+            prisma.produto.aggregate({
+                where: whereClause,
+                _sum: { preco_custo: true }
+            }),
+            prisma.produto.findMany({
+                where: whereClause,
+                take: limite,
+                skip: pular,
+                orderBy: { updatedAt: 'desc' } // Últimos zerados ficam no topo
+            })
+        ]);
+
+        const totalPaginas = Math.ceil(total / limite) || 1;
+
+        res.json({
+            data: faltas,
+            total,
+            custoReposicao: somaCusto._sum.preco_custo || 0,
+            paginaAtual: pagina,
+            totalPaginas
+        });
+    } catch (e) {
+        console.error("Erro ao listar faltas:", e);
+        res.status(500).json({ erro: e.message });
+    }
+});
+
+// 2. Entrada rápida de estoque (ao definir estoque > 0, sai das faltas automaticamente)
+app.put('/admin/produtos/:id/estoque', authenticateToken, async (req, res) => {
+    if (!req.user || req.user.role !== 'admin') return res.sendStatus(403);
+
+    try {
+        const id = parseInt(req.params.id, 10);
+        const { quantidade, modo = 'definir' } = req.body;
+        const qtd = parseInt(quantidade, 10);
+
+        if (isNaN(id) || isNaN(qtd) || qtd < 0) {
+            return res.status(400).json({ erro: "ID ou quantidade inválidos." });
+        }
+
+        const dataUpdate = modo === 'somar'
+            ? { estoque: { increment: qtd } }
+            : { estoque: qtd };
+
+        const produtoAtualizado = await prisma.produto.update({
+            where: { id },
+            data: dataUpdate
+        });
+
+        res.json({ sucesso: true, produto: produtoAtualizado });
+    } catch (e) {
+        if (e.code === 'P2025') {
+            return res.status(404).json({ erro: "Produto não encontrado." });
+        }
+        console.error("Erro ao atualizar estoque:", e);
+        res.status(500).json({ erro: e.message });
+    }
+});
+
 // ADMIN MENSAGENS E SUGESTÕES
 app.post('/admin/mensagens', authenticateToken, upload.single('arquivo'), async (req, res) => {
     if (req.user.role !== 'admin') return res.sendStatus(403);

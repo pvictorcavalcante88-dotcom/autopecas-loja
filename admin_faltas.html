@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Faltas - Admin AutoPeças</title>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <style>
+        /* =========================================
+           ESTILOS GERAIS (PC)
+           ========================================= */
+        :root { --primary: #2c3e50; --accent: #e67e22; --danger: #c0392b; --success: #27ae60; --bg: #f4f6f8; }
+
+        * { box-sizing: border-box; outline: none; }
+
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; min-height: 100vh; }
+
+        .admin-container { display: flex; width: 100%; min-height: 100vh; }
+
+        /* MENU LATERAL */
+        aside { width: 250px; background: var(--primary); color: white; height: 100vh; position: fixed; top: 0; left: 0; z-index: 100; overflow-y: auto; }
+        aside h3 { text-align: center; padding: 20px; border-bottom: 1px solid rgba(255,255,255,0.1); margin: 0; }
+        aside nav a { display: flex; align-items: center; gap: 10px; padding: 15px 20px; color: #bdc3c7; text-decoration: none; transition: 0.3s; }
+        aside nav a:hover, aside nav a.active { background: rgba(255,255,255,0.1); color: var(--accent); border-left: 4px solid var(--accent); }
+
+        /* CONTEÚDO */
+        main { margin-left: 250px; padding: 30px; width: calc(100% - 250px); }
+        header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 20px; flex-wrap: wrap; gap: 15px; }
+        .header-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+
+        .btn-top {
+            border: none;
+            padding: 10px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: bold;
+            color: white;
+            transition: 0.2s;
+        }
+        .btn-top:hover { opacity: 0.9; }
+        .btn-top:disabled { opacity: 0.6; cursor: not-allowed; }
+
+        .search-input { padding: 10px 12px; border-radius: 4px; border: 1px solid #ddd; width: 320px; font-size: 0.95rem; background: white; }
+
+        /* CARDS RESUMO */
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .stat-card { background: white; padding: 18px 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); border-left: 4px solid var(--danger); }
+        .stat-card.cost { border-left-color: var(--accent); }
+        .stat-label { font-size: 0.85rem; color: #666; font-weight: 600; margin-bottom: 6px; }
+        .stat-value { font-size: 1.6rem; font-weight: bold; color: var(--primary); }
+
+        /* TABELA DE FALTAS */
+        .table-wrapper { background: white; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); overflow: hidden; }
+        table { width: 100%; border-collapse: collapse; }
+        thead { background: var(--primary); color: white; }
+        th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid #eee; vertical-align: middle; font-size: 0.92rem; }
+        tbody tr { transition: opacity 0.25s, transform 0.25s, background 0.15s; }
+        tbody tr:hover { background: #fafafa; }
+        tbody tr.removendo { opacity: 0; transform: translateX(25px); }
+
+        .prod-info { display: flex; align-items: center; gap: 12px; }
+        .prod-info img { width: 48px; height: 48px; object-fit: contain; border-radius: 4px; border: 1px solid #eee; background: #fff; flex-shrink: 0; }
+        .prod-title { font-weight: 600; color: #222; }
+        .prod-meta { font-size: 0.78rem; color: #777; margin-top: 2px; }
+
+        .badge-falta { display: inline-block; background: #fdecea; color: var(--danger); border: 1px solid #f5c6cb; padding: 4px 10px; border-radius: 20px; font-weight: bold; font-size: 0.85rem; }
+
+        .entry-box { display: flex; align-items: center; gap: 8px; }
+        .qty-input { width: 72px; padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 0.95rem; text-align: center; }
+        .btn-entrada {
+            background: var(--success);
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            white-space: nowrap;
+        }
+        .btn-entrada:hover { background: #219150; }
+        .btn-entrada:disabled { opacity: 0.6; cursor: not-allowed; }
+
+        .empty-state { text-align: center; padding: 50px 20px; color: #666; background: white; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .empty-state i { font-size: 3rem; color: var(--success); margin-bottom: 10px; display: block; }
+
+        /* PAGINAÇÃO */
+        .pagination-container { display: flex; justify-content: center; gap: 10px; margin: 25px 0; flex-wrap: wrap; }
+        .page-btn { padding: 8px 12px; border: 1px solid #ddd; background: white; cursor: pointer; border-radius: 4px; color: #2c3e50; font-weight: bold; transition: 0.2s; }
+        .page-btn:hover { background: #e67e22; color: white; border-color: #e67e22; }
+        .page-btn:disabled { background: #eee; color: #aaa; cursor: not-allowed; }
+
+        /* TOAST DE FEEDBACK */
+        #toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 12000; display: flex; flex-direction: column; gap: 8px; }
+        .toast { background: var(--primary); color: white; padding: 12px 18px; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.2); font-size: 0.9rem; font-weight: 500; animation: fadeIn 0.2s ease; }
+        .toast.success { background: var(--success); }
+        .toast.error { background: var(--danger); }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* =========================================
+           📱 MODO MOBILE
+           ========================================= */
+        @media (max-width: 768px) {
+            .admin-container { flex-direction: column; }
+            aside { width: 100%; height: auto; position: relative; padding-bottom: 10px; overflow-y: visible; }
+            aside nav { display: flex; overflow-x: auto; padding: 0 10px; gap: 10px; -webkit-overflow-scrolling: touch; }
+            aside nav::-webkit-scrollbar { display: none; }
+            aside nav a { flex: 0 0 auto; background: rgba(255,255,255,0.1); border-radius: 20px; padding: 8px 15px; border-left: none !important; font-size: 0.85rem; white-space: nowrap; }
+
+            main { margin-left: 0; padding: 15px; width: 100%; }
+            .search-input { width: 100%; }
+
+            .table-wrapper { background: transparent; box-shadow: none; }
+            table, thead, tbody, th, td, tr { display: block; }
+            thead { display: none; }
+            tbody tr { background: white; border-radius: 8px; padding: 12px; margin-bottom: 12px; box-shadow: 0 2px 5px rgba(0,0,0,0.06); }
+            td { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #f0f0f0; }
+            td:last-child { border-bottom: none; padding-bottom: 0; }
+            td::before { content: attr(data-label); font-weight: bold; font-size: 0.8rem; color: #666; flex-shrink: 0; }
+            td.col-produto { display: block; }
+            td.col-produto::before { display: none; }
+            td.col-acao { flex-direction: column; align-items: stretch; }
+            td.col-acao::before { margin-bottom: 4px; }
+            .entry-box { width: 100%; }
+            .btn-entrada { flex: 1; justify-content: center; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="admin-container">
+        <aside class="sidebar">
+            <h3>Admin AutoPeças</h3>
+            <nav>
+                <a href="admin_dashboard.html"><i class="ph ph-gauge"></i> Dashboard</a>
+                <a href="admin_produtos.html"><i class="ph ph-package"></i> Produtos</a>
+                <a href="admin_faltas.html" class="active"><i class="ph ph-warning-circle"></i> Faltas</a>
+                <a href="admin_pedidos.html"><i class="ph ph-shopping-cart-simple"></i> Pedidos</a>
+                <a href="admin_afiliados.html"><i class="ph ph-users"></i> Afiliados & Financeiro</a>
+                <a href="admin_sugestoes.html"><i class="ph ph-lightbulb"></i> Sugestões</a>
+                <a href="#" onclick="logout()" style="margin-top:20px; color:#e74c3c;"><i class="ph ph-sign-out"></i> Sair</a>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <header>
+                <div style="flex: 1;">
+                    <h1 style="margin: 0 0 4px 0;">Controle de Faltas</h1>
+                    <div style="font-size: 0.9rem; color: #666;">Itens com estoque zerado ou negativo aparecem aqui automaticamente. Ao dar entrada, eles saem da lista.</div>
+
+                    <div class="header-actions">
+                        <button class="btn-top" onclick="loadFaltas(paginaAtualGlobal)" style="background: #2c3e50;">
+                            <i class="ph ph-arrows-clockwise"></i> Atualizar
+                        </button>
+                        <button class="btn-top" onclick="gerarListaFaltas(this)" style="background: #8e44ad;">
+                            <i class="ph ph-list-dashes"></i> Gerar Lista de Compras
+                        </button>
+                    </div>
+                </div>
+
+                <input type="text" id="search-faltas" class="search-input" placeholder="Buscar peça, ref, SKU, marca ou ID...">
+            </header>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-label">Total de Itens em Falta</div>
+                    <div class="stat-value" id="kpi-total">0</div>
+                </div>
+                <div class="stat-card cost">
+                    <div class="stat-label">Custo Estimado (1 un. de cada)</div>
+                    <div class="stat-value" id="kpi-custo">R$ 0,00</div>
+                </div>
+            </div>
+
+            <div id="loading" style="text-align:center; color:#666; padding:30px;">Carregando faltas...</div>
+
+            <div id="empty-state" class="empty-state" style="display: none;">
+                <i class="ph ph-check-circle"></i>
+                <strong>Nenhuma falta encontrada!</strong>
+                <div style="margin-top: 6px; font-size: 0.9rem;">Todos os produtos (ou itens desta busca) estão com estoque positivo.</div>
+            </div>
+
+            <div id="table-container" class="table-wrapper" style="display: none;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Produto</th>
+                            <th>Ref / SKU</th>
+                            <th>Fabricante</th>
+                            <th>Custo</th>
+                            <th>Atual</th>
+                            <th>Última Alteração</th>
+                            <th>Novo Estoque</th>
+                        </tr>
+                    </thead>
+                    <tbody id="faltas-tbody"></tbody>
+                </table>
+            </div>
+
+            <div id="pagination" class="pagination-container"></div>
+        </main>
+    </div>
+
+    <!-- Modal Lista de Compras -->
+    <div id="modal-lista-texto" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 10000; justify-content: center; align-items: center; padding: 15px;">
+        <div style="background: white; padding: 20px; border-radius: 8px; width: 100%; max-width: 850px; height: 80vh; display: flex; flex-direction: column;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <h3 style="margin: 0; color: #2c3e50;">Lista de Reposição (Faltas)</h3>
+                <button onclick="fecharModalLista()" style="background: none; border: none; font-size: 1.6rem; cursor: pointer;">&times;</button>
+            </div>
+            <p style="font-size: 0.9rem; color: #666; margin: 0 0 10px 0;">Copie ou envie direto para o WhatsApp da distribuidora:</p>
+            <textarea id="area-texto-lista" style="flex: 1; width: 100%; font-family: 'Courier New', monospace; font-size: 0.85rem; padding: 15px; border: 1px solid #ccc; border-radius: 5px; resize: none; white-space: pre;" readonly></textarea>
+            <div style="margin-top: 15px; display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap;">
+                <button onclick="abrirWhatsApp()" class="btn-top" style="background: #128c7e;">
+                    <i class="ph ph-whatsapp-logo"></i> WhatsApp
+                </button>
+                <button onclick="copiarLista()" class="btn-top" style="background: #27ae60;">
+                    <i class="ph ph-copy"></i> Copiar Texto
+                </button>
+                <button onclick="fecharModalLista()" class="btn-top" style="background: #e74c3c;">
+                    Fechar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast-container"></div>
+
+    <script>
+        const API_URL = 'https://vunn.com.br';
+        let faltasCache = [];
+        let paginaAtualGlobal = 1;
+        let totalFaltasGlobal = 0;
+        let custoTotalGlobal = 0;
+
+        function getToken() {
+            return localStorage.getItem('adminToken');
+        }
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function formatarMoeda(valor) {
+            return Number(valor || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        }
+
+        function formatarData(iso) {
+            if (!iso) return '-';
+            return new Date(iso).toLocaleString('pt-BR', {
+                day: '2-digit', month: '2-digit', year: 'numeric',
+                hour: '2-digit', minute: '2-digit'
+            });
+        }
+
+        function showToast(msg, tipo = 'success') {
+            const container = document.getElementById('toast-container');
+            const div = document.createElement('div');
+            div.className = `toast ${tipo}`;
+            div.innerText = msg;
+            container.appendChild(div);
+            setTimeout(() => div.remove(), 3500);
+        }
+
+        function atualizarKPIs() {
+            document.getElementById('kpi-total').innerText = Math.max(0, totalFaltasGlobal);
+            document.getElementById('kpi-custo').innerText = formatarMoeda(Math.max(0, custoTotalGlobal));
+        }
+
+        function tratarNaoAutorizado(status) {
+            if (status === 401 || status === 403) {
+                localStorage.removeItem('adminToken');
+                window.location.href = 'admin_login.html';
+                return true;
+            }
+            return false;
+        }
+
+        async function loadFaltas(pagina = 1) {
+            const token = getToken();
+            const loading = document.getElementById('loading');
+            const tableContainer = document.getElementById('table-container');
+            const emptyState = document.getElementById('empty-state');
+            const busca = document.getElementById('search-faltas').value.trim();
+
+            loading.style.display = 'block';
+            loading.innerText = 'Carregando faltas...';
+            tableContainer.style.display = 'none';
+            emptyState.style.display = 'none';
+
+            try {
+                const url = `${API_URL}/admin/faltas?page=${pagina}&search=${encodeURIComponent(busca)}`;
+                const res = await fetch(url, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                if (tratarNaoAutorizado(res.status)) return;
+                if (!res.ok) throw new Error(`Erro ${res.status}`);
+
+                const resposta = await res.json();
+                faltasCache = resposta.data || [];
+                paginaAtualGlobal = resposta.paginaAtual || 1;
+                totalFaltasGlobal = resposta.total || 0;
+                custoTotalGlobal = resposta.custoReposicao || 0;
+
+                atualizarKPIs();
+                loading.style.display = 'none';
+
+                if (faltasCache.length === 0) {
+                    emptyState.style.display = 'block';
+                    document.getElementById('pagination').innerHTML = '';
+                    return;
+                }
+
+                renderFaltas(faltasCache);
+                renderPagination(paginaAtualGlobal, resposta.totalPaginas || 1);
+                tableContainer.style.display = 'block';
+            } catch (e) {
+                console.error(e);
+                loading.innerText = 'Erro ao carregar a lista de faltas.';
+            }
+        }
+
+        function renderFaltas(lista) {
+            const tbody = document.getElementById('faltas-tbody');
+            tbody.innerHTML = '';
+
+            lista.forEach(p => {
+                const tr = document.createElement('tr');
+                tr.id = `row-falta-${p.id}`;
+                const imgUrl = escapeHtml(p.imagem || 'https://placehold.co/60');
+                const titulo = escapeHtml(p.titulo);
+                const ref = escapeHtml(p.referencia || '-');
+                const sku = p.sku ? `<div class="prod-meta">SKU: ${escapeHtml(p.sku)}</div>` : '';
+                const marca = escapeHtml(p.fabricante || '-');
+                const categoria = escapeHtml(p.categoria || 'Sem categoria');
+
+                tr.innerHTML = `
+                    <td class="col-produto">
+                        <div class="prod-info">
+                            <img src="${imgUrl}" alt="${titulo}" onerror="this.src='https://placehold.co/60'">
+                            <div>
+                                <div class="prod-title">${titulo}</div>
+                                <div class="prod-meta">ID: ${p.id} &bull; ${categoria}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td data-label="Ref / SKU">${ref}${sku}</td>
+                    <td data-label="Fabricante">${marca}</td>
+                    <td data-label="Custo">${formatarMoeda(p.preco_custo)}</td>
+                    <td data-label="Estoque Atual"><span class="badge-falta">${p.estoque} un</span></td>
+                    <td data-label="Última Alteração">${formatarData(p.updatedAt)}</td>
+                    <td class="col-acao" data-label="Novo Estoque">
+                        <div class="entry-box">
+                            <input type="number" id="qtd-${p.id}" class="qty-input" min="1" value="1" title="Quantidade final no estoque"
+                                onkeydown="if(event.key==='Enter') darEntrada(${p.id})">
+                            <button class="btn-entrada" id="btn-ent-${p.id}" onclick="darEntrada(${p.id})">
+                                <i class="ph ph-plus-circle"></i> Dar Entrada
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function darEntrada(id) {
+            const input = document.getElementById(`qtd-${id}`);
+            const btn = document.getElementById(`btn-ent-${id}`);
+            const row = document.getElementById(`row-falta-${id}`);
+            const qtd = parseInt(input.value, 10);
+
+            if (isNaN(qtd) || qtd < 1) {
+                showToast('Informe uma quantidade válida (mínimo 1).', 'error');
+                input.focus();
+                return;
+            }
+
+            const prod = faltasCache.find(p => p.id === id);
+            const originalHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Salvando...';
+
+            try {
+                const res = await fetch(`${API_URL}/admin/produtos/${id}/estoque`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${getToken()}`
+                    },
+                    body: JSON.stringify({ quantidade: qtd, modo: 'definir' })
+                });
+
+                if (tratarNaoAutorizado(res.status)) return;
+                const data = await res.json();
+
+                if (!res.ok || !data.sucesso) {
+                    throw new Error(data.erro || 'Erro ao dar entrada no estoque.');
+                }
+
+                showToast(`${prod ? prod.titulo : 'Produto'} atualizado para ${qtd} un.`);
+
+                // Atualiza contadores na tela sem precisar esperar reload
+                totalFaltasGlobal = Math.max(0, totalFaltasGlobal - 1);
+                if (prod) {
+                    custoTotalGlobal = Math.max(0, custoTotalGlobal - Number(prod.preco_custo || 0));
+                }
+                atualizarKPIs();
+
+                // Efeito visual de saída da lista
+                row.classList.add('removendo');
+                setTimeout(() => {
+                    faltasCache = faltasCache.filter(p => p.id !== id);
+                    row.remove();
+                    if (faltasCache.length === 0) {
+                        const targetPage = paginaAtualGlobal > 1 ? paginaAtualGlobal - 1 : 1;
+                        loadFaltas(targetPage);
+                    }
+                }, 260);
+
+            } catch (e) {
+                console.error(e);
+                showToast(e.message || 'Erro de conexão.', 'error');
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+            }
+        }
+
+        function renderPagination(atual, total) {
+            const container = document.getElementById('pagination');
+            container.innerHTML = '';
+            if (total <= 1) return;
+
+            const btnPrev = document.createElement('button');
+            btnPrev.innerText = '<';
+            btnPrev.className = 'page-btn';
+            btnPrev.disabled = atual === 1;
+            btnPrev.onclick = () => loadFaltas(atual - 1);
+            container.appendChild(btnPrev);
+
+            const span = document.createElement('span');
+            span.innerText = ` Página ${atual} de ${total} `;
+            span.style.margin = '0 10px';
+            span.style.alignSelf = 'center';
+            container.appendChild(span);
+
+            const btnNext = document.createElement('button');
+            btnNext.innerText = '>';
+            btnNext.className = 'page-btn';
+            btnNext.disabled = atual === total;
+            btnNext.onclick = () => loadFaltas(atual + 1);
+            container.appendChild(btnNext);
+        }
+
+        async function gerarListaFaltas(btn) {
+            const originalHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="ph ph-spinner ph-spin"></i> Gerando...';
+
+            try {
+                const busca = document.getElementById('search-faltas').value.trim();
+                const res = await fetch(`${API_URL}/admin/faltas?all=true&search=${encodeURIComponent(busca)}`, {
+                    headers: { 'Authorization': `Bearer ${getToken()}` }
+                });
+
+                if (tratarNaoAutorizado(res.status)) return;
+                const resposta = await res.json();
+                const produtos = resposta.data || [];
+
+                if (produtos.length === 0) {
+                    showToast('Nenhum item em falta para gerar lista.', 'error');
+                    return;
+                }
+
+                let texto = "LISTA DE FALTAS / REPOSIÇÃO - VUNN\n";
+                texto += "=================================================================================\n";
+                texto += "REF         | PRODUTO                                  | MARCA          | QTD    \n";
+                texto += "---------------------------------------------------------------------------------\n";
+
+                produtos.forEach(p => {
+                    const ref = String(p.referencia || '---').substring(0, 11);
+                    const titulo = String(p.titulo || '').substring(0, 40);
+                    const marca = String(p.fabricante || 'Genérico').substring(0, 14);
+                    texto += `${ref.padEnd(12)}| ${titulo.padEnd(41)}| ${marca.padEnd(15)}| _____ un\n`;
+                });
+
+                texto += "=================================================================================\n";
+                texto += `Gerado em: ${new Date().toLocaleString('pt-BR')}\n`;
+                texto += `Total de Itens em Falta: ${produtos.length}`;
+
+                document.getElementById('area-texto-lista').value = texto;
+                document.getElementById('modal-lista-texto').style.display = 'flex';
+            } catch (e) {
+                console.error(e);
+                showToast('Erro ao gerar lista de compras.', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+            }
+        }
+
+        function copiarLista() {
+            const textarea = document.getElementById('area-texto-lista');
+            textarea.select();
+            textarea.setSelectionRange(0, 99999);
+            navigator.clipboard.writeText(textarea.value).then(() => {
+                showToast('Lista copiada! Só colar no WhatsApp.');
+            }).catch(() => {
+                showToast('Não foi possível copiar automaticamente.', 'error');
+            });
+        }
+
+        function abrirWhatsApp() {
+            const texto = document.getElementById('area-texto-lista').value;
+            window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, '_blank');
+        }
+
+        function fecharModalLista() {
+            document.getElementById('modal-lista-texto').style.display = 'none';
+        }
+
+        function logout() {
+            localStorage.removeItem('adminToken');
+            window.location.href = 'admin_login.html';
+        }
+
+        let timerBusca;
+        document.getElementById('search-faltas').addEventListener('input', () => {
+            clearTimeout(timerBusca);
+            timerBusca = setTimeout(() => loadFaltas(1), 500);
+        });
+
+        // Carrega ao abrir
+        loadFaltas(1);
+    </script>
+</body>
+</html>

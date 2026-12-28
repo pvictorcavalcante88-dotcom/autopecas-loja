@@ -66,7 +66,7 @@ app.use(express.json());
 app.use(express.static(path.join(__dirname, '.'))); 
 app.use('/uploads', express.static('uploads'));
 
-const SECRET_KEY = "SEGREDO_SUPER_SECRETO"; 
+const SECRET_KEY = process.env.SECRET_KEY;
 
 // =================================================================
 // 🛡️ MIDDLEWARE DE SEGURANÇA

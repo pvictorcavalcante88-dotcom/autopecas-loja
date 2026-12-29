@@ -107,6 +107,17 @@ function adicionarAoCarrinho(id, qtd) {
 
 window.PRODUTOS_CACHE = window.PRODUTOS_CACHE || {};
 
+function gerarBotaoCarrinhoRapido(id) {
+    return `<button type="button" class="btn-quick-cart" onclick="adicionarRapidoAoCarrinho('${id}', event, this)" title="Adicionar ao carrinho" aria-label="Adicionar ao carrinho">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="9" cy="21" r="1"></circle>
+            <circle cx="20" cy="21" r="1"></circle>
+            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+        </svg>
+        <span class="quick-cart-text">Add ao carrinho</span>
+    </button>`;
+}
+
 async function adicionarRapidoAoCarrinho(id, event, btn) {
     // Impede que o clique no botão abra "Ver Detalhes" (tag <a>)
     if (event) {
@@ -199,12 +210,15 @@ async function adicionarRapidoAoCarrinho(id, event, btn) {
 
         // Check verde por 1,5s sem sair da tela
         if (btn) {
+            if (!btn.dataset.originalHtml) {
+                btn.dataset.originalHtml = btn.innerHTML;
+            }
             btn.classList.add('adicionado');
-            btn.innerHTML = '<i class="ph ph-check"></i>';
+            btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg><span class="quick-cart-text">Adicionado!</span>`;
             clearTimeout(btn._resetTimer);
             btn._resetTimer = setTimeout(() => {
                 btn.classList.remove('adicionado');
-                btn.innerHTML = '<i class="ph ph-shopping-cart-plus"></i>';
+                btn.innerHTML = btn.dataset.originalHtml;
             }, 1500);
         }
     } catch (e) {
@@ -1100,7 +1114,7 @@ async function executarBusca(q, categoria) {
                         <div style="position:absolute; top:5px; right:5px; background:rgba(255,255,255,0.8); padding:2px 5px; border-radius:3px; font-size:0.65rem; font-weight:bold;">
                             ${curvaRef}
                         </div>
-                        ${(afiliadoLogado && temEstoque) ? `<button type="button" class="btn-quick-cart" onclick="adicionarRapidoAoCarrinho('${p.id}', event, this)" title="Adicionar ao carrinho"><i class="ph ph-shopping-cart-plus"></i></button>` : ''}
+                        ${(afiliadoLogado && temEstoque) ? gerarBotaoCarrinhoRapido(p.id) : ''}
                     </div>
                     <h3>${p.name || p.titulo}</h3>
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">

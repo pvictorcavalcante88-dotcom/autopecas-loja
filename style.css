@@ -806,7 +806,7 @@ h2::after { content: ''; display: block; width: 50%; height: 3px; background: va
 }
 
 /* =========================================
-   🛒 BOTÃO RÁPIDO "ADICIONAR AO CARRINHO"
+   🛒 BOTÃO RÁPIDO "ADD AO CARRINHO"
    (Busca e Produtos Relacionados)
    ========================================= */
 .img-wrap-cart {
@@ -815,39 +815,67 @@ h2::after { content: ''; display: block; width: 50%; height: 3px; background: va
 
 .btn-quick-cart {
     position: absolute;
-    right: 8px;
+    left: 50%;
     bottom: 8px;
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    border: 1px solid #e0e0e0;
-    background: #34495e;
-    color: #fff;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.25rem;
+    transform: translateX(-50%);
+    width: auto !important;
+    height: auto !important;
+    min-width: 0 !important;
+    max-width: calc(100% - 12px) !important;
+    margin: 0 !important;
+    padding: 7px 14px !important;
+    box-sizing: border-box !important;
+    border: none !important;
+    border-radius: 999px !important;
+    background: rgba(44, 62, 80, 0.80) !important;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    color: #fff !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    font-size: 0.78rem !important;
+    font-weight: 600 !important;
+    line-height: 1 !important;
+    white-space: nowrap !important;
     cursor: pointer;
     z-index: 5;
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
     transition: opacity 0.2s ease, transform 0.2s ease, background 0.2s ease;
     opacity: 1;
-    transform: translateX(0);
+}
+
+.btn-quick-cart svg {
+    width: 17px !important;
+    height: 17px !important;
+    flex-shrink: 0 !important;
+    display: block !important;
+    stroke: #fff !important;
+    fill: none !important;
+}
+
+.btn-quick-cart .quick-cart-text {
+    display: inline !important;
+    color: #fff !important;
+    line-height: 1 !important;
+    overflow: visible !important;
+    max-width: none !important;
+    white-space: nowrap !important;
 }
 
 .btn-quick-cart:active {
-    transform: scale(0.92);
+    transform: translateX(-50%) scale(0.95);
 }
 
 .btn-quick-cart.adicionado {
-    background: #27ae60 !important;
-    border-color: #27ae60 !important;
+    background: rgba(39, 174, 96, 0.95) !important;
     opacity: 1 !important;
-    transform: scale(1.08) !important;
+    transform: translateX(-50%) scale(1.04) !important;
 }
 
 .btn-quick-cart:disabled {
-    opacity: 0.7;
+    opacity: 0.75;
     cursor: wait;
 }
 
@@ -855,7 +883,7 @@ h2::after { content: ''; display: block; width: 50%; height: 3px; background: va
 @media (hover: hover) and (pointer: fine) {
     .btn-quick-cart {
         opacity: 0;
-        transform: translateX(8px);
+        transform: translate(-50%, 6px);
         pointer-events: none;
     }
 
@@ -863,22 +891,60 @@ h2::after { content: ''; display: block; width: 50%; height: 3px; background: va
     .product-card:focus-within .btn-quick-cart,
     .btn-quick-cart.adicionado {
         opacity: 1;
-        transform: translateX(0);
+        transform: translate(-50%, 0);
         pointer-events: auto;
     }
 
     .btn-quick-cart:hover {
-        background: #e67e22;
-        border-color: #e67e22;
-        transform: scale(1.08);
+        background: rgba(230, 126, 34, 0.95) !important;
+        transform: translate(-50%, -1px) scale(1.03);
     }
 }
 
-/* Celular (touch): alvo maior para o dedo */
+/* Celular (touch): sempre visível e com bom espaço pro toque */
 @media (hover: none), (pointer: coarse) {
     .btn-quick-cart {
-        width: 44px;
-        height: 44px;
-        font-size: 1.35rem;
+        padding: 9px 14px !important;
+        font-size: 0.8rem !important;
+    }
+}
+
+/* Relacionados (cards menores em product.html): só o ícone compacto no canto direito */
+#related-grid .btn-quick-cart {
+    left: auto;
+    right: 6px;
+    bottom: 6px;
+    transform: none;
+    padding: 9px !important;
+    border-radius: 50% !important;
+}
+
+#related-grid .btn-quick-cart .quick-cart-text {
+    display: none !important;
+}
+
+#related-grid .btn-quick-cart:active {
+    transform: scale(0.92);
+}
+
+#related-grid .btn-quick-cart.adicionado {
+    transform: scale(1.08) !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    #related-grid .btn-quick-cart {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+
+    #related-grid .product-card:hover .btn-quick-cart,
+    #related-grid .product-card:focus-within .btn-quick-cart,
+    #related-grid .btn-quick-cart.adicionado {
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+    #related-grid .btn-quick-cart:hover {
+        transform: scale(1.08);
     }
 }

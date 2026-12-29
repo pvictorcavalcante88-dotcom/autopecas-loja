@@ -105,6 +105,116 @@ function adicionarAoCarrinho(id, qtd) {
     if (!teveAviso) alert(`✅ ${nomeProduto} adicionado ao carrinho!`);
 }
 
+window.PRODUTOS_CACHE = window.PRODUTOS_CACHE || {};
+
+async function adicionarRapidoAoCarrinho(id, event, btn) {
+    // Impede que o clique no botão abra "Ver Detalhes" (tag <a>)
+    if (event) {
+        event.preventDefault();
+        event.stopPropagation();
+    }
+
+    // Trava de afiliado
+    if (!localStorage.getItem('afiliadoLogado')) {
+        window.location.href = 'afiliado_login.html';
+        return;
+    }
+
+    if (btn) btn.disabled = true;
+
+    try {
+        // Usa o cache da tela ou busca completo na API (garante estoque e referência nos relacionados)
+        let p = window.PRODUTOS_CACHE[id];
+        if (!p || p.estoque === undefined || p.referencia === undefined || (p.preco_novo === undefined && p.price === undefined)) {
+            const res = await fetch(`${API_URL}/products/${id}`);
+            if (!res.ok) throw new Error('Falha ao buscar produto');
+            p = await res.json();
+            window.PRODUTOS_CACHE[id] = p;
+        }
+
+        const titulo = p.titulo || p.name || 'Produto';
+        const referencia = p.referencia || '';
+        const precoBase = parseFloat(p.preco_novo ?? p.price ?? 0);
+        const estoqueMax = parseInt(p.estoque ?? 0);
+        const imagem = p.imagem || p.image || '';
+        const tinyId = p.tinyId || p.id_tiny || null;
+        const margemSalva = parseFloat(localStorage.getItem('minhaMargem') || 0);
+
+        if (estoqueMax <= 0) {
+            alert(`⚠️ "${titulo}" está esgotado no momento.`);
+            return;
+        }
+
+        let carrinho = getCarrinho();
+        const index = carrinho.findIndex(i => i.id == p.id);
+        const qtdJaNoCarrinho = index > -1 ? (parseInt(carrinho[index].quantidade) || 0) : 0;
+        let qtdQueroAdicionar = 1;
+
+        // Validação de múltiplos (velas, discos, tambores)
+        if (typeof validarMultiplosAutomotivos === 'function') {
+            const validacao = validarMultiplosAutomotivos(titulo, qtdJaNoCarrinho + qtdQueroAdicionar, referencia);
+            if (!validacao.valido) {
+                alert(validacao.msg);
+                const diferenca = validacao.novaQtd - qtdJaNoCarrinho;
+                if (diferenca <= 0) return;
+                qtdQueroAdicionar = diferenca;
+            }
+        }
+
+        // Validação de estoque
+        if ((qtdJaNoCarrinho + qtdQueroAdicionar) > estoqueMax) {
+            alert(`⚠️ ESTOQUE INSUFICIENTE!\n\nVocê já tem ${qtdJaNoCarrinho} no carrinho e quer adicionar +${qtdQueroAdicionar}.\nSó temos ${estoqueMax} unidades no total.`);
+            return;
+        }
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const termoBusca = urlParams.get('q') || urlParams.get('search') || '';
+
+        if (index > -1) {
+            carrinho[index].quantidade = qtdJaNoCarrinho + qtdQueroAdicionar;
+            if (!carrinho[index].tinyId && tinyId) carrinho[index].tinyId = tinyId;
+            if (!carrinho[index].nome) carrinho[index].nome = titulo;
+            if (!carrinho[index].tituloOriginal) carrinho[index].tituloOriginal = titulo;
+            if (!carrinho[index].referencia && referencia) carrinho[index].referencia = referencia;
+            if (termoBusca) carrinho[index].termoPesquisa = termoBusca;
+        } else {
+            carrinho.push({
+                id: p.id,
+                tinyId: tinyId,
+                quantidade: qtdQueroAdicionar,
+                customMargin: margemSalva,
+                preco: precoBase,
+                nome: titulo,
+                tituloOriginal: titulo,
+                referencia: referencia,
+                listaCarros: p.carros || '',
+                termoPesquisa: termoBusca,
+                imagem: imagem,
+                estoqueMax: estoqueMax
+            });
+        }
+
+        localStorage.setItem('nossoCarrinho', JSON.stringify(carrinho));
+        atualizarIconeCarrinho();
+
+        // Check verde por 1,5s sem sair da tela
+        if (btn) {
+            btn.classList.add('adicionado');
+            btn.innerHTML = '<i class="ph ph-check"></i>';
+            clearTimeout(btn._resetTimer);
+            btn._resetTimer = setTimeout(() => {
+                btn.classList.remove('adicionado');
+                btn.innerHTML = '<i class="ph ph-shopping-cart-plus"></i>';
+            }, 1500);
+        }
+    } catch (e) {
+        console.error('Erro ao adicionar rápido:', e);
+        alert('Não foi possível adicionar o produto agora. Tente novamente.');
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
 function limparPrecoBR(valor) {
     if (!valor) return 0;
     if (typeof valor === 'number') return valor;
@@ -946,6 +1056,10 @@ async function executarBusca(q, categoria) {
 
 
         data.forEach(p => {
+
+            window.PRODUTOS_CACHE = window.PRODUTOS_CACHE || {};
+            window.PRODUTOS_CACHE[p.id] = p;
+
             // 1. Identifica a curva do produto (vem do banco/Tiny)
             const curvaRef = (p.categoria || 'CURVA A').toUpperCase();
             
@@ -981,11 +1095,12 @@ async function executarBusca(q, categoria) {
             track.innerHTML += `
             <a href="${linkProduto}" class="product-card" style="opacity: ${temEstoque ? '1' : '0.6'}">
                 <div>
-                    <div class="product-image">
+                    <div class="product-image img-wrap-cart">
                         <img src="${p.image || p.imagem}" onerror="this.src='https://placehold.co/150'">
                         <div style="position:absolute; top:5px; right:5px; background:rgba(255,255,255,0.8); padding:2px 5px; border-radius:3px; font-size:0.65rem; font-weight:bold;">
                             ${curvaRef}
                         </div>
+                        ${(afiliadoLogado && temEstoque) ? `<button type="button" class="btn-quick-cart" onclick="adicionarRapidoAoCarrinho('${p.id}', event, this)" title="Adicionar ao carrinho"><i class="ph ph-shopping-cart-plus"></i></button>` : ''}
                     </div>
                     <h3>${p.name || p.titulo}</h3>
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">

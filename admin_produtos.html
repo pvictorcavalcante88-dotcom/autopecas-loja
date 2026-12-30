@@ -120,6 +120,255 @@
             /* 5. Ajuste Botão Flutuante */
             .add-btn-float { bottom: 20px; right: 20px; width: 50px; height: 50px; font-size: 24px; }
         }
+
+        /* =========================================
+   🔗 SELETOR DE PRODUTOS RELACIONADOS
+   ========================================= */
+        .rel-header-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 5px;
+        }
+
+        .btn-abrir-rel {
+            width: auto;
+            background: #2980b9;
+            color: #fff;
+            border: none;
+            padding: 7px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: bold;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn-abrir-rel:hover {
+            background: #2471a3;
+        }
+
+        .rel-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        .rel-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #fff;
+            border: 1px solid #bcdcf2;
+            border-radius: 20px;
+            padding: 3px 8px 3px 4px;
+            font-size: 0.78rem;
+            color: #2c3e50;
+            max-width: 100%;
+        }
+
+        .rel-chip img {
+            width: 24px;
+            height: 24px;
+            object-fit: contain;
+            border-radius: 50%;
+            background: #f4f6f8;
+            flex-shrink: 0;
+        }
+
+        .rel-chip-text {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 210px;
+        }
+
+        .rel-chip button {
+            width: auto;
+            background: none;
+            border: none;
+            color: #c0392b;
+            font-size: 1rem;
+            line-height: 1;
+            cursor: pointer;
+            padding: 0 2px;
+        }
+
+        /* Modal do seletor */
+        #modal-relacionados {
+            z-index: 2000;
+        }
+
+        .modal-rel-box {
+            background: #fff;
+            border-radius: 8px;
+            width: 100%;
+            max-width: 650px;
+            max-height: 85vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
+        }
+
+        .modal-rel-top {
+            padding: 15px 18px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-rel-search {
+            padding: 12px 18px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            gap: 8px;
+            background: #f8fafc;
+        }
+
+        .modal-rel-search input {
+            flex: 1;
+            width: auto;
+        }
+
+        .modal-rel-search button {
+            width: auto;
+            background: #2c3e50;
+            color: #fff;
+            border: none;
+            padding: 0 14px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+
+        .modal-rel-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .rel-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 9px 10px;
+            border: 1px solid #e5e7eb;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: normal;
+            background: #fff;
+            transition: background 0.15s, border-color 0.15s;
+        }
+
+        .rel-item:hover {
+            background: #f8fafc;
+        }
+
+        .rel-item.selecionado {
+            background: #eaf4fc;
+            border-color: #3498db;
+        }
+
+        .rel-item input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+            flex-shrink: 0;
+            margin: 0;
+            cursor: pointer;
+        }
+
+        .rel-item img {
+            width: 48px;
+            height: 48px;
+            object-fit: contain;
+            background: #fff;
+            border: 1px solid #eee;
+            border-radius: 4px;
+            flex-shrink: 0;
+        }
+
+        .rel-item-info {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+            flex: 1;
+        }
+
+        .rel-item-info strong {
+            font-size: 0.9rem;
+            color: #2c3e50;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .rel-item-info small {
+            font-size: 0.78rem;
+            color: #666;
+        }
+
+        .modal-rel-pag {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 18px;
+            border-top: 1px solid #f0f0f0;
+        }
+
+        .modal-rel-footer {
+            padding: 12px 18px;
+            border-top: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            background: #fafafa;
+        }
+
+        .btn-rel-limpar {
+            background: none;
+            border: none;
+            color: #c0392b;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: bold;
+            padding: 4px;
+        }
+
+        .btn-rel-cancelar {
+            background: #e5e7eb;
+            color: #333;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .btn-rel-ok {
+            background: #27ae60;
+            color: #fff;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
     </style>
 </head>
 <body>
@@ -247,8 +496,14 @@
                     </div>
                     
                     <div class="form-group full" style="background:#f9f9f9; padding:10px; border-radius:5px; border:1px dashed #3498db;">
-                        <label style="color:#2980b9;">🔗 Produtos Relacionados (IDs)</label>
-                        <input type="text" id="prod-relacionados" placeholder="Ex: 12, 45, 88">
+                        <div class="rel-header-row">
+                            <label style="color:#2980b9; margin:0;">🔗 Produtos Relacionados (IDs)</label>
+                            <button type="button" class="btn-abrir-rel" onclick="abrirSeletorRelacionados()">
+                                <i class="ph ph-magnifying-glass"></i> Selecionar Produtos
+                            </button>
+                        </div>
+                        <input type="text" id="prod-relacionados" placeholder="Ex: 12, 45, 88" onchange="renderizarChipsRelacionados()">
+                        <div id="chips-relacionados" class="rel-chips"></div>
                     </div>
 
                 </div>
@@ -439,6 +694,7 @@
             document.getElementById('product-form').reset();
             document.getElementById('prod-id').value = '';
             document.getElementById('modal-title').innerText = 'Novo Produto';
+            renderizarChipsRelacionados();
             document.getElementById('productModal').style.display = 'flex';
         }
 
@@ -461,6 +717,7 @@
                 document.getElementById('prod-pesquisa').value = p.pesquisa || '';
 
                 document.getElementById('prod-relacionados').value = p.produtos_relacionados || '';
+                renderizarChipsRelacionados();
 
                 document.getElementById('modal-title').innerText = 'Editar Produto #' + p.id;
                 document.getElementById('productModal').style.display = 'flex';
@@ -677,6 +934,253 @@
         }
 
         loadProducts();
+
+        // ============================================================
+        // 🔗 SELETOR VISUAL DE PRODUTOS RELACIONADOS
+        // ============================================================
+        let idsSelecionadosRel = new Set();
+        let cacheRelacionadosModal = {};
+        let timerBuscaRel = null;
+        let chipsRenderSeq = 0;
+
+        function escaparHtmlRel(texto) {
+            return String(texto ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function lerIdsRelacionados() {
+            const input = document.getElementById('prod-relacionados');
+            if (!input || !input.value) return [];
+            const vistos = new Set();
+            return input.value
+                .split(',')
+                .map(s => s.trim())
+                .filter(s => {
+                    if (!s || vistos.has(s)) return false;
+                    vistos.add(s);
+                    return true;
+                });
+        }
+
+        function abrirSeletorRelacionados() {
+            idsSelecionadosRel = new Set(lerIdsRelacionados());
+
+            if (Array.isArray(produtosCache)) {
+                produtosCache.forEach(p => {
+                    cacheRelacionadosModal[String(p.id)] = p;
+                });
+            }
+
+            const inputBusca = document.getElementById('busca-relacionados');
+            if (inputBusca) inputBusca.value = '';
+
+            atualizarBotaoConfirmarRel();
+            document.getElementById('modal-relacionados').style.display = 'flex';
+            buscarRelacionados(1);
+
+            setTimeout(() => {
+                if (inputBusca) inputBusca.focus();
+            }, 100);
+        }
+
+        function fecharSeletorRelacionados() {
+            document.getElementById('modal-relacionados').style.display = 'none';
+        }
+
+        function aoDigitarBuscaRel() {
+            clearTimeout(timerBuscaRel);
+            timerBuscaRel = setTimeout(() => {
+                buscarRelacionados(1);
+            }, 400);
+        }
+
+        async function buscarRelacionados(pagina = 1) {
+            const token = localStorage.getItem('adminToken');
+            const listaEl = document.getElementById('lista-relacionados-modal');
+            const pagEl = document.getElementById('paginacao-relacionados');
+            const termo = (document.getElementById('busca-relacionados')?.value || '').trim();
+            const idAtual = String(document.getElementById('prod-id')?.value || '').trim();
+
+            listaEl.innerHTML = '<p style="text-align:center; color:#777; padding:20px;">Buscando produtos...</p>';
+            if (pagEl) pagEl.innerHTML = '';
+
+            try {
+                const url = `${API_URL}/admin/produtos?page=${pagina}&search=${encodeURIComponent(termo)}`;
+                const res = await fetch(url, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                if (res.status === 401) {
+                    listaEl.innerHTML = '<p style="text-align:center; color:#c0392b; padding:20px;">Sessão expirada. Faça login novamente.</p>';
+                    return;
+                }
+                if (!res.ok) throw new Error(`Status ${res.status}`);
+
+                const resposta = await res.json();
+                const produtos = Array.isArray(resposta.data) ? resposta.data : [];
+
+                produtos.forEach(p => {
+                    cacheRelacionadosModal[String(p.id)] = p;
+                });
+
+                const filtrados = produtos.filter(p => String(p.id) !== idAtual);
+
+                if (filtrados.length === 0) {
+                    listaEl.innerHTML = '<p style="text-align:center; color:#777; padding:20px;">Nenhum produto encontrado.</p>';
+                } else {
+                    listaEl.innerHTML = filtrados.map(p => {
+                        const idStr = String(p.id);
+                        const idEsc = escaparHtmlRel(idStr);
+                        const marcado = idsSelecionadosRel.has(idStr);
+                        const titulo = escaparHtmlRel(p.titulo || 'Sem título');
+                        const ref = escaparHtmlRel(p.referencia || '-');
+                        const img = escaparHtmlRel(p.imagem || 'https://placehold.co/60?text=Img');
+                        const preco = Number(p.preco_novo || 0).toFixed(2).replace('.', ',');
+                        const estoque = parseInt(p.estoque || 0);
+
+                        return `
+                            <label class="rel-item ${marcado ? 'selecionado' : ''}">
+                                <input type="checkbox" data-id="${idEsc}" ${marcado ? 'checked' : ''} onchange="toggleProdutoRelacionado(this.dataset.id, this)">
+                                <img src="${img}" alt="" onerror="this.src='https://placehold.co/60?text=Img'">
+                                <div class="rel-item-info">
+                                    <strong>${titulo}</strong>
+                                    <small>Ref: ${ref} &bull; ID: ${idEsc}</small>
+                                    <small style="color:${estoque > 0 ? '#27ae60' : '#c0392b'};">R$ ${preco} &bull; Est: ${estoque}</small>
+                                </div>
+                            </label>
+                        `;
+                    }).join('');
+                }
+
+                const totalPaginas = parseInt(resposta.totalPaginas || 1);
+                if (pagEl && totalPaginas > 1) {
+                    pagEl.innerHTML = `
+                        <button type="button" class="page-btn" ${pagina <= 1 ? 'disabled' : ''} onclick="buscarRelacionados(${pagina - 1})">&lt;</button>
+                        <span style="font-size:0.85rem; color:#555;">Página ${pagina} de ${totalPaginas}</span>
+                        <button type="button" class="page-btn" ${pagina >= totalPaginas ? 'disabled' : ''} onclick="buscarRelacionados(${pagina + 1})">&gt;</button>
+                    `;
+                }
+            } catch (err) {
+                console.error('Erro ao buscar relacionados:', err);
+                listaEl.innerHTML = '<p style="text-align:center; color:#c0392b; padding:20px;">Erro ao carregar produtos. Tente novamente.</p>';
+            }
+        }
+
+        function toggleProdutoRelacionado(idStr, checkbox) {
+            if (checkbox.checked) {
+                idsSelecionadosRel.add(String(idStr));
+            } else {
+                idsSelecionadosRel.delete(String(idStr));
+            }
+            const row = checkbox.closest('.rel-item');
+            if (row) row.classList.toggle('selecionado', checkbox.checked);
+            atualizarBotaoConfirmarRel();
+        }
+
+        function limparSelecaoRelacionados() {
+            idsSelecionadosRel.clear();
+            document.querySelectorAll('#lista-relacionados-modal .rel-item').forEach(row => {
+                row.classList.remove('selecionado');
+                const cb = row.querySelector('input[type="checkbox"]');
+                if (cb) cb.checked = false;
+            });
+            atualizarBotaoConfirmarRel();
+        }
+
+        function atualizarBotaoConfirmarRel() {
+            const btn = document.getElementById('btn-confirmar-rel');
+            const total = idsSelecionadosRel.size;
+            if (btn) {
+                btn.textContent = total > 0 ? `OK — Confirmar (${total})` : 'OK — Confirmar';
+            }
+            const limpar = document.getElementById('btn-limpar-rel');
+            if (limpar) {
+                limpar.style.display = total > 0 ? 'inline-block' : 'none';
+            }
+        }
+
+        function confirmarSelecaoRelacionados() {
+            const input = document.getElementById('prod-relacionados');
+            if (input) {
+                input.value = Array.from(idsSelecionadosRel).join(', ');
+            }
+            fecharSeletorRelacionados();
+            renderizarChipsRelacionados();
+        }
+
+        function removerChipRelacionado(idStr) {
+            const ids = lerIdsRelacionados().filter(id => id !== String(idStr));
+            const input = document.getElementById('prod-relacionados');
+            if (input) input.value = ids.join(', ');
+            renderizarChipsRelacionados();
+        }
+
+        async function renderizarChipsRelacionados() {
+            const container = document.getElementById('chips-relacionados');
+            if (!container) return;
+
+            const ids = lerIdsRelacionados();
+            const minhaSeq = ++chipsRenderSeq;
+
+            if (ids.length === 0) {
+                container.innerHTML = '';
+                return;
+            }
+
+            if (Array.isArray(produtosCache)) {
+                produtosCache.forEach(p => {
+                    cacheRelacionadosModal[String(p.id)] = p;
+                });
+            }
+
+            const desenhar = () => {
+                if (minhaSeq !== chipsRenderSeq) return;
+                container.innerHTML = ids.map(idStr => {
+                    const p = cacheRelacionadosModal[idStr];
+                    const idEsc = escaparHtmlRel(idStr);
+                    if (p) {
+                        const titulo = escaparHtmlRel(p.titulo || p.name || `Produto #${idStr}`);
+                        const img = escaparHtmlRel(p.imagem || p.image || 'https://placehold.co/32?text=?');
+                        return `
+                            <span class="rel-chip" title="ID: ${idEsc}">
+                                <img src="${img}" alt="" onerror="this.src='https://placehold.co/32?text=?'">
+                                <span class="rel-chip-text">${titulo} <small>(#${idEsc})</small></span>
+                                <button type="button" data-id="${idEsc}" onclick="removerChipRelacionado(this.dataset.id)" title="Remover">&times;</button>
+                            </span>
+                        `;
+                    }
+                    return `
+                        <span class="rel-chip">
+                            <span class="rel-chip-text">ID: ${idEsc}</span>
+                            <button type="button" data-id="${idEsc}" onclick="removerChipRelacionado(this.dataset.id)" title="Remover">&times;</button>
+                        </span>
+                    `;
+                }).join('');
+            };
+
+            desenhar();
+
+            const faltando = ids.filter(idStr => !cacheRelacionadosModal[idStr]);
+            if (faltando.length === 0) return;
+
+            await Promise.all(faltando.map(async idStr => {
+                try {
+                    const res = await fetch(`${API_URL}/products/${encodeURIComponent(idStr)}`);
+                    if (!res.ok) return;
+                    const p = await res.json();
+                    if (p && (p.id || p.titulo || p.name)) {
+                        cacheRelacionadosModal[idStr] = p;
+                    }
+                } catch (_) {}
+            }));
+
+            desenhar();
+        }
+
     </script>
     
             <div id="modal-lista-texto" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 10000; justify-content: center; align-items: center;">
@@ -701,6 +1205,35 @@
                     </div>
                 </div>
             </div>
+
+            <div id="modal-relacionados" class="modal" onclick="if (event.target === this) fecharSeletorRelacionados()">
+    <div class="modal-rel-box">
+        <div class="modal-rel-top">
+            <h3 style="margin:0; color:#2c3e50;">🔗 Selecionar Produtos Relacionados</h3>
+            <button type="button" onclick="fecharSeletorRelacionados()" style="background:none; border:none; font-size:1.6rem; cursor:pointer; color:#888; line-height:1;">&times;</button>
+        </div>
+
+        <div class="modal-rel-search">
+            <input type="text" id="busca-relacionados" placeholder="Buscar por nome, referência ou ID..."
+                   oninput="aoDigitarBuscaRel()"
+                   onkeydown="if (event.key === 'Enter') { event.preventDefault(); clearTimeout(timerBuscaRel); buscarRelacionados(1); }">
+            <button type="button" onclick="clearTimeout(timerBuscaRel); buscarRelacionados(1);">Buscar</button>
+        </div>
+
+        <div id="lista-relacionados-modal" class="modal-rel-list"></div>
+        <div id="paginacao-relacionados" class="modal-rel-pag"></div>
+
+        <div class="modal-rel-footer">
+            <button type="button" id="btn-limpar-rel" class="btn-rel-limpar" onclick="limparSelecaoRelacionados()" style="display:none;">
+                Limpar seleção
+            </button>
+            <div style="display:flex; gap:8px; margin-left:auto;">
+                <button type="button" class="btn-rel-cancelar" onclick="fecharSeletorRelacionados()">Cancelar</button>
+                <button type="button" id="btn-confirmar-rel" class="btn-rel-ok" onclick="confirmarSelecaoRelacionados()">OK — Confirmar</button>
+            </div>
+        </div>
+    </div>
+</div>
 
 </body>
 </html>

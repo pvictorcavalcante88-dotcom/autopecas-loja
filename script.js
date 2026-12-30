@@ -711,13 +711,39 @@ async function carregarPaginaCheckout() {
 }
 
 // --- FUNÇÃO "SILENCIOSA" PARA SALVAR ORÇAMENTO --- 
+// --- FUNÇÃO "SILENCIOSA" PARA SALVAR ORÇAMENTO --- 
 async function salvarOrcamentoSilencioso(origem = 'MANUAL') {
     console.log("1. Função salvar iniciada..."); // DEBUG
 
     const carrinho = localStorage.getItem('nossoCarrinho');
     if (!carrinho) {
         console.log("ERRO: Carrinho vazio ou não encontrado.");
-        return;
+        return false;
+    }
+
+    // Prioriza o token salvo em afiliadoLogado (sincronizado com afiliado.js)
+    let token = null;
+    const afLogadoStr = localStorage.getItem('afiliadoLogado');
+    if (afLogadoStr) {
+        try {
+            const afObj = JSON.parse(afLogadoStr);
+            if (afObj && afObj.token) token = afObj.token;
+        } catch (_) {}
+    }
+    if (!token) token = localStorage.getItem('afiliadoToken');
+
+    const redirecionarSessaoExpirada = (msg) => {
+        // Mantém 'nossoCarrinho' e 'tempClienteDoc' intactos!
+        localStorage.removeItem('afiliadoLogado');
+        localStorage.removeItem('afiliadoToken');
+        localStorage.removeItem('minhaMargem');
+        alert(msg || 'Sua sessão expirou. Faça login novamente para salvar o orçamento. Seu carrinho foi mantido!');
+        window.location.href = 'afiliado_login.html';
+    };
+
+    if (!token || token === 'null' || token === 'undefined') {
+        redirecionarSessaoExpirada('Você precisa fazer login novamente para salvar o orçamento. Seu carrinho foi mantido!');
+        return false;
     }
 
     // Tenta pegar o documento
@@ -733,9 +759,8 @@ async function salvarOrcamentoSilencioso(origem = 'MANUAL') {
     // Calcula total
     const itens = JSON.parse(carrinho);
     const total = itens.reduce((acc, item) => {
-        let precoBase = parseFloat(item.preco || item.preco_novo);
+        let precoBase = parseFloat(item.preco || item.preco_novo || 0);
         let margem = item.customMargin || 0;
-        // Aplica a margem para salvar o valor correto
         let precoFinal = precoBase * (1 + (margem / 100));
         return acc + (precoFinal * item.quantidade);
     }, 0);
@@ -749,18 +774,12 @@ async function salvarOrcamentoSilencioso(origem = 'MANUAL') {
         nome: nomeOrcamento,
         itens: carrinho,
         total: total,
-        clienteDoc: docCliente // Verifica se isso está indo
+        clienteDoc: docCliente
     };
 
     console.log("3. Enviando estes dados para o servidor:", dadosParaEnviar); // DEBUG
 
     try {
-        const token = localStorage.getItem('afiliadoToken');
-        if(!token) {
-            alert("Erro: Você não está logado como afiliado.");
-            return;
-        }
-
         const res = await fetch(`${API_URL}/afiliado/orcamentos`, {
             method: 'POST',
             headers: { 
@@ -772,25 +791,45 @@ async function salvarOrcamentoSilencioso(origem = 'MANUAL') {
 
         console.log("4. Resposta do servidor (Status):", res.status); // DEBUG
 
+        if (res.status === 401) {
+            let msg = 'Sua sessão expirou. Faça login novamente para salvar o orçamento. Seu carrinho foi mantido!';
+            try {
+                const erroData = await res.json();
+                if (erroData && erroData.erro) {
+                    msg = `${erroData.erro}\n\nSeu carrinho foi mantido — é só entrar novamente.`;
+                }
+            } catch (_) {}
+            redirecionarSessaoExpirada(msg);
+            return false;
+        }
+
         if (res.ok) {
             console.log("SUCESSO: Salvo no banco!");
             if (origem === 'MANUAL') alert("✅ Orçamento salvo com sucesso!");
+            return true;
         } else {
-            const erro = await res.json();
-            console.error("ERRO DO SERVIDOR:", erro);
-            alert("Erro ao salvar: " + JSON.stringify(erro));
+            let erroMsg = `Status ${res.status}`;
+            try {
+                const erro = await res.json();
+                console.error("ERRO DO SERVIDOR:", erro);
+                erroMsg = erro.erro || erro.message || JSON.stringify(erro);
+            } catch (_) {}
+            alert("Erro ao salvar: " + erroMsg);
+            return false;
         }
         
     } catch (e) {
         console.error("ERRO DE CONEXÃO/CÓDIGO:", e);
-        alert("Erro técnico. Veja o console (F12).");
+        alert("Erro de conexão ao salvar o orçamento. Verifique sua internet e tente novamente.");
+        return false;
     }
 }
 
 // --- AÇÕES DO AFILIADO (COM SAVE AUTOMÁTICO) ---
 async function gerarLinkZap(codigo, total) {
     // 1. Salva Primeiro
-    await salvarOrcamentoSilencioso('WhatsApp');
+    const salvou = await salvarOrcamentoSilencioso('WhatsApp');
+    if (!salvou) return;
 
     // 2. Gera depois
     const payload = gerarPayloadUrl();
@@ -807,8 +846,9 @@ async function gerarLinkZap(codigo, total) {
 
 async function gerarPDFCustom() {
     // 1. Salva o Orçamento (Manteve sua lógica original)
-    if(typeof salvarOrcamentoSilencioso === 'function') {
-        await salvarOrcamentoSilencioso('PDF');
+    if (typeof salvarOrcamentoSilencioso === 'function') {
+        const salvou = await salvarOrcamentoSilencioso('PDF');
+        if (!salvou) return;
     }
 
     // 2. Verifica bibliotecas

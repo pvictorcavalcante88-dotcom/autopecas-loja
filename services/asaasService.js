@@ -8,31 +8,34 @@ const api = axios.create({
     headers: { 'access_token': ASAAS_KEY }
 });
 
-// Mantém a criação de cliente (igual)
-async function criarClienteAsaas(cliente) {
-    try {
-        const cpfLimpo = cliente.documento.replace(/\D/g, '');
-        const busca = await api.get(`/customers?cpfCnpj=${cpfLimpo}`);
-        if (busca.data.data?.length > 0) return busca.data.data[0].id;
-        
-        const novo = await api.post('/customers', {
-            name: cliente.nome, cpfCnpj: cpfLimpo, email: cliente.email, 
-            mobilePhone: cliente.telefone.replace(/\D/g, ''), notificationDisabled: false 
-        });
-        return novo.data.id;
-    } catch (e) { throw e; }
+const limparDigitos = (val) => String(val || '').replace(/\D/g, '');
+
+function extrairErroAsaas(e, prefixo) {
+    const listaErros = e.response?.data?.errors;
+    const msg = Array.isArray(listaErros) && listaErros.length > 0
+        ? listaErros.map((err) => err.description || err.code).join(' | ')
+        : e.message;
+
+    const erro = new Error(`${prefixo}: ${msg}`);
+    erro.statusCode = e.response?.status || 400;
+    return erro;
 }
 
-// 🟢 NOVA FUNÇÃO: GERA LINK COM PARCELAMENTO
-// services/asaasService.js
+async function criarClienteAsaas(cliente) {
+    const cpfLimpo = limparDigitos(cliente.documento);
+    const busca = await api.get(`/customers?cpfCnpj=${cpfLimpo}`);
+    if (busca.data.data?.length > 0) return busca.data.data[0].id;
 
-// ... (imports e criarClienteAsaas continuam iguais) ...
+    const novo = await api.post('/customers', {
+        name: cliente.nome,
+        cpfCnpj: cpfLimpo,
+        email: cliente.email || undefined,
+        mobilePhone: limparDigitos(cliente.telefone) || undefined,
+        notificationDisabled: false
+    });
+    return novo.data.id;
+}
 
-// services/asaasService.js
-
-// services/asaasService.js
-
-// Função para gerar PIX DIRETO (com QR Code e Copia e Cola)
 async function criarCobrancaPixDireto(cliente, valorTotal, descricao, walletIdAfiliado, comissaoAfiliado) {
     try {
         const clienteId = await criarClienteAsaas(cliente);
@@ -40,15 +43,15 @@ async function criarCobrancaPixDireto(cliente, valorTotal, descricao, walletIdAf
         const payload = {
             customer: clienteId,
             billingType: 'PIX',
-            value: Number(valorTotal.toFixed(2)), // 🔴 ARREDONDAMENTO OBRIGATÓRIO
+            value: Number(valorTotal.toFixed(2)),
             dueDate: new Date(Date.now() + 86400000).toISOString().split('T')[0],
-            description: descricao,
+            description: String(descricao || 'Pedido VUNN').substring(0, 255)
         };
 
         if (walletIdAfiliado && comissaoAfiliado > 0) {
             payload.split = [{
                 walletId: walletIdAfiliado,
-                fixedValue: Number(comissaoAfiliado.toFixed(2)), // 🔴 ARREDONDAMENTO OBRIGATÓRIO
+                fixedValue: Number(comissaoAfiliado.toFixed(2))
             }];
         }
 
@@ -58,77 +61,136 @@ async function criarCobrancaPixDireto(cliente, valorTotal, descricao, walletIdAf
 
         return {
             id: paymentId,
+            installment: null,
+            status: cobranca.data.status,
             payload: qrCodeData.data.payload,
             encodedImage: qrCodeData.data.encodedImage,
             invoiceUrl: cobranca.data.invoiceUrl
         };
     } catch (e) {
-        const msg = e.response?.data?.errors ? JSON.stringify(e.response.data.errors) : e.message;
-        throw new Error("Erro Asaas PIX: " + msg);
+        throw extrairErroAsaas(e, 'Erro Asaas PIX');
     }
 }
 
-// Função de LINK (usada para Cartão/Parcelamento)
-// services/asaasService.js
+// 🟢 NOVA: Cobrança transparente direto no Cartão (sem redirecionar)
+async function criarCobrancaCartaoDireto({
+    cliente,
+    valorTotal,
+    descricao,
+    walletIdAfiliado,
+    comissaoAfiliado,
+    qtdeParcelas = 1,
+    creditCard,
+    creditCardHolderInfo,
+    remoteIp
+}) {
+    try {
+        const clienteId = await criarClienteAsaas(cliente);
+        const parcelas = Math.min(12, Math.max(1, parseInt(qtdeParcelas, 10) || 1));
+        const valorArredondado = Number(valorTotal.toFixed(2));
 
-// services/asaasService.js
+        const payload = {
+            customer: clienteId,
+            billingType: 'CREDIT_CARD',
+            dueDate: new Date().toISOString().split('T')[0],
+            description: String(descricao || 'Pedido VUNN').substring(0, 255),
+            creditCard: {
+                holderName: String(creditCard.holderName || '').trim(),
+                number: limparDigitos(creditCard.number),
+                expiryMonth: String(creditCard.expiryMonth || '').padStart(2, '0'),
+                expiryYear: String(creditCard.expiryYear || ''),
+                ccv: limparDigitos(creditCard.ccv)
+            },
+            creditCardHolderInfo: {
+                name: String(creditCardHolderInfo.name || cliente.nome || '').trim(),
+                email: String(creditCardHolderInfo.email || cliente.email || '').trim(),
+                cpfCnpj: limparDigitos(creditCardHolderInfo.cpfCnpj || cliente.documento),
+                postalCode: limparDigitos(creditCardHolderInfo.postalCode),
+                addressNumber: String(creditCardHolderInfo.addressNumber || 'S/N').trim(),
+                phone: limparDigitos(creditCardHolderInfo.phone || cliente.telefone)
+            }
+        };
+
+        if (remoteIp) {
+            payload.remoteIp = remoteIp;
+        }
+
+        if (parcelas > 1) {
+            payload.installmentCount = parcelas;
+            payload.totalValue = valorArredondado;
+        } else {
+            payload.value = valorArredondado;
+        }
+
+        if (walletIdAfiliado && comissaoAfiliado > 0) {
+            const comissaoArredondada = Number(comissaoAfiliado.toFixed(2));
+            // ⚠️ Valide no Sandbox com um pedido parcelado se sua conta aplica totalFixedValue (total) corretamente
+            payload.split = [
+                parcelas > 1
+                    ? { walletId: walletIdAfiliado, totalFixedValue: comissaoArredondada }
+                    : { walletId: walletIdAfiliado, fixedValue: comissaoArredondada }
+            ];
+        }
+
+        // Nunca logar payload de cartão aqui
+        const cobranca = await api.post('/payments', payload);
+
+        return {
+            id: cobranca.data.id,
+            installment: cobranca.data.installment || null,
+            status: cobranca.data.status, // CONFIRMED, PENDING, AWAITING_RISK_ANALYSIS...
+            payload: null,
+            encodedImage: null,
+            invoiceUrl: cobranca.data.invoiceUrl || null
+        };
+    } catch (e) {
+        throw extrairErroAsaas(e, 'Erro ao processar cartão');
+    }
+}
 
 async function criarLinkPagamento(cliente, valorTotal, descricao, walletIdAfiliado, comissaoAfiliado, qtdeParcelas = 1) {
     try {
-        // 1. LÓGICA DE SEGURANÇA:
-        // Se a variável chegou undefined ou null, assume 1
-        const parcelas = parseInt(qtdeParcelas) || 1;
+        const parcelas = Math.min(12, Math.max(1, parseInt(qtdeParcelas, 10) || 1));
         const isParcelado = parcelas > 1;
 
-        console.log(`⚙️ Processando Link Asaas: ${parcelas}x (Parcelado? ${isParcelado})`);
-
         const payload = {
-            name: descricao.substring(0, 255),
-            description: descricao.substring(0, 255),
+            name: String(descricao || 'Pedido VUNN').substring(0, 255),
+            description: String(descricao || 'Pedido VUNN').substring(0, 255),
             value: Number(valorTotal.toFixed(2)),
             dueDateLimitDays: 3,
             notificationDisabled: false,
-
-            // Lógica Híbrida:
-            billingType:'CREDIT_CARD',
-            chargeType: isParcelado ? 'INSTALLMENT' : 'DETACHED'
+            billingType: 'CREDIT_CARD',
+            chargeType: isParcelado ? 'INSTALLMENT' : 'DETACHED',
+            maxInstallmentCount: parcelas
         };
 
         if (isParcelado) {
-            // Se for parcelado, trava no número escolhido
-            payload.installmentCount = parcelas; 
-            payload.maxInstallmentCount = parcelas; 
-        } else {
-            // Se for à vista, trava em 1x
-            payload.maxInstallmentCount = 1; 
+            payload.installmentCount = parcelas;
         }
 
-        // Split de pagamento (Comissão)
         if (walletIdAfiliado && comissaoAfiliado > 0) {
-            payload.split = [{ 
-                walletId: walletIdAfiliado, 
-                fixedValue: Number(comissaoAfiliado.toFixed(2)) 
+            payload.split = [{
+                walletId: walletIdAfiliado,
+                fixedValue: Number(comissaoAfiliado.toFixed(2))
             }];
         }
 
-        console.log("🚀 Payload Enviado ao Asaas:", JSON.stringify(payload));
-
         const response = await api.post('/paymentLinks', payload);
-        
         return {
             id: response.data.id,
+            installment: null,
+            status: 'PENDING',
             payload: null,
             encodedImage: null,
             invoiceUrl: response.data.url
         };
-    } catch (e) { 
-        const msg = e.response?.data?.errors ? JSON.stringify(e.response.data.errors) : e.message;
-        console.error("❌ Erro Asaas Link:", msg);
-        throw new Error("Erro Asaas Link: " + msg);
+    } catch (e) {
+        throw extrairErroAsaas(e, 'Erro Asaas Link');
     }
 }
 
-module.exports = { criarCobrancaPixDireto, criarLinkPagamento }; // Exportar as duas
-
-
-module.exports = { criarCobrancaPixDireto, criarLinkPagamento };
+module.exports = {
+    criarCobrancaPixDireto,
+    criarCobrancaCartaoDireto,
+    criarLinkPagamento
+};

@@ -55,7 +55,10 @@ const CONFIG_FINANCEIRA = {
     taxaAsaasCartaoFixo: 0.49    // R$ 0,49 fixo por transação
 };
 
-const { criarCobrancaPixDireto, criarLinkPagamento } = require('./services/asaasService');
+const {
+    criarCobrancaPixDireto,
+    criarCobrancaCartaoDireto
+} = require('./services/asaasService');
 
 const prisma = new PrismaClient();
 app.use(express.json());
@@ -1558,13 +1561,31 @@ app.get('/admin/saques-pendentes', authenticateToken, async (req, res) => {
 // ============================================================
 app.post('/api/checkout/pix', async (req, res) => {
     try {
-        const { itens, cliente, afiliadoId, afiliadoCodigo, metodoPagamento, parcelasSelecionadas } = req.body;
+        const {
+            itens,
+            cliente,
+            afiliadoId,
+            afiliadoCodigo,
+            metodoPagamento,
+            parcelasSelecionadas,
+            creditCard,
+            creditCardHolderInfo
+        } = req.body;
 
-        // 1. Identificar Afiliado
+        if (!Array.isArray(itens) || itens.length === 0) {
+            return res.status(400).json({ sucesso: false, erro: 'Carrinho vazio.' });
+        }
+
+        // 1. Identificar Afiliado (corrige busca do walletId quando vem afiliadoId)
         let idFinalAfiliado = null;
         let walletIdAfiliado = null;
+
         if (afiliadoId) {
-            idFinalAfiliado = parseInt(afiliadoId);
+            const af = await prisma.afiliado.findUnique({ where: { id: parseInt(afiliadoId, 10) } });
+            if (af) {
+                idFinalAfiliado = af.id;
+                walletIdAfiliado = af.walletId;
+            }
         } else if (afiliadoCodigo) {
             const af = await prisma.afiliado.findUnique({ where: { codigo: afiliadoCodigo } });
             if (af) {
@@ -1573,161 +1594,136 @@ app.post('/api/checkout/pix', async (req, res) => {
             }
         }
 
-        // ==========================================
-        // PASSO A: SOMA DOS PRODUTOS (BASE)
-        // ==========================================
-        let valorTotalProdutos = 0;      
-        let custoTotalProdutos = 0;   
-        let lucroBrutoLoja = 0;       
-        let lucroBrutoAfiliado = 0;   
-        let itensParaBanco = [];
+        // PASSO A: Soma dos produtos (base sempre do banco)
+        let valorTotalProdutos = 0;
+        let custoTotalProdutos = 0;
+        let lucroBrutoLoja = 0;
+        let lucroBrutoAfiliado = 0;
+        const itensParaBanco = [];
 
         for (const item of itens) {
             const prodBanco = await prisma.produto.findUnique({ where: { id: item.id } });
             if (!prodBanco) continue;
 
             const limparValor = (val) => val ? parseFloat(String(val).replace(',', '.')) : 0;
-            const precoLoja = limparValor(prodBanco.preco_novo); 
-            const custoPeca = limparValor(prodBanco.preco_custo) || (precoLoja * 0.8); 
-            
-            const qtd = parseInt(item.quantidade);
-            const margemItem = item.customMargin ? parseFloat(item.customMargin) : 0;
+            const precoLoja = limparValor(prodBanco.preco_novo);
+            const custoPeca = limparValor(prodBanco.preco_custo) || (precoLoja * 0.8);
 
-            let precoVendaUnitario = precoLoja;
-            if (margemItem > 0) {
-                precoVendaUnitario = precoLoja * (1 + (margemItem / 100));
-            }
+            const qtd = parseInt(item.quantidade, 10);
+            if (!Number.isInteger(qtd) || qtd <= 0) continue;
+
+            const margemItem = item.customMargin ? parseFloat(item.customMargin) : 0;
+            const precoVendaUnitario = margemItem > 0
+                ? precoLoja * (1 + (margemItem / 100))
+                : precoLoja;
 
             const totalItemVenda = precoVendaUnitario * qtd;
             const totalItemCusto = custoPeca * qtd;
-            const totalItemLojaBase = precoLoja * qtd; 
-
-            // Lucro Bruto (Baseado no preço do produto, sem juros)
-            const faturamentoAfiliado = totalItemVenda - totalItemLojaBase; 
-            const faturamentoLoja = totalItemLojaBase - totalItemCusto;
+            const totalItemLojaBase = precoLoja * qtd;
 
             valorTotalProdutos += totalItemVenda;
             custoTotalProdutos += totalItemCusto;
-            lucroBrutoAfiliado += faturamentoAfiliado;
-            lucroBrutoLoja += faturamentoLoja;
+            lucroBrutoAfiliado += (totalItemVenda - totalItemLojaBase);
+            lucroBrutoLoja += (totalItemLojaBase - totalItemCusto);
 
             itensParaBanco.push({
-                id: prodBanco.id, 
-                nome: prodBanco.titulo, 
-                qtd: qtd,
-                unitario: precoVendaUnitario, 
-                total: totalItemVenda, 
+                id: prodBanco.id,
+                nome: prodBanco.titulo,
+                qtd,
+                unitario: precoVendaUnitario,
+                total: totalItemVenda,
                 imagem: prodBanco.imagem
             });
         }
 
-        // ==========================================
-        // PASSO B: CÁLCULO DOS JUROS (ANTES DAS TAXAS) 🔄
-        // ==========================================
+        if (itensParaBanco.length === 0 || valorTotalProdutos <= 0) {
+            return res.status(400).json({ sucesso: false, erro: 'Nenhum item válido no pedido.' });
+        }
+
+        // PASSO B: Cálculo de juros (trava de 1x a 12x)
         const metodoPuro = metodoPagamento ? metodoPagamento.toUpperCase().trim() : 'PIX';
-        const numParcelas = parseInt(parcelasSelecionadas) || 1;
-        
-        // O valor base da cobrança é o total dos produtos
-        let valorFinalCobranca = valorTotalProdutos; 
+        const numParcelas = Math.min(12, Math.max(1, parseInt(parcelasSelecionadas, 10) || 1));
 
-        // Se for parcelado > 2x, aplica juros no Valor Final
-            if (numParcelas > 2) {
-                const fatorAsaas = {
-                    1: 1.000, 2: 1.000, 3: 1.050, 4: 1.064,
-                    5: 1.078, 6: 1.092, 7: 1.106, 8: 1.120,
-                    9: 1.133, 10: 1.147, 11: 1.161, 12: 1.175
-                };
-            
-                // Pega o multiplicador correto ou trava no máximo (12x) por segurança
-                const multiplicador = fatorAsaas[numParcelas] || 1.175; 
-                valorFinalCobranca = valorTotalProdutos * multiplicador;
-            
-            console.log(`📈 Juros Asaas Aplicados (${numParcelas}x): R$ ${valorTotalProdutos.toFixed(2)} -> R$ ${valorFinalCobranca.toFixed(2)}`);
-            }
-            
+        let valorFinalCobranca = valorTotalProdutos;
 
-        // ==========================================
-        // PASSO C: CÁLCULO DAS TAXAS (SOBRE O TOTAL REAL) 💸
-        // ==========================================
-        let custoTaxasTotal = 0;
-        
-        // Imposto governo sobre o total transacionado (Nota Fiscal sai cheia)
-        const valorImposto = valorFinalCobranca * CONFIG_FINANCEIRA.impostoGoverno;
-        custoTaxasTotal += valorImposto;
-        
+        if (metodoPuro === 'CARTAO' && numParcelas > 2) {
+            const fatorAsaas = {
+                1: 1.000, 2: 1.000, 3: 1.050, 4: 1.064,
+                5: 1.078, 6: 1.092, 7: 1.106, 8: 1.120,
+                9: 1.133, 10: 1.147, 11: 1.161, 12: 1.175
+            };
+            const multiplicador = fatorAsaas[numParcelas] || 1.175;
+            valorFinalCobranca = valorTotalProdutos * multiplicador;
+        }
+
+        valorFinalCobranca = Number(valorFinalCobranca.toFixed(2));
+        valorTotalProdutos = Number(valorTotalProdutos.toFixed(2));
+
+        // Valida dados do cartão ANTES de chamar o Asaas
         if (metodoPuro === 'CARTAO') {
-            // Asaas cobra % sobre o valor CHEIO (com juros)
+            if (!creditCard || !creditCard.number || !creditCard.holderName || !creditCard.expiryMonth || !creditCard.expiryYear || !creditCard.ccv) {
+                return res.status(400).json({ sucesso: false, erro: 'Dados do cartão incompletos.' });
+            }
+            if (!creditCardHolderInfo || !creditCardHolderInfo.cpfCnpj || !creditCardHolderInfo.email || !creditCardHolderInfo.postalCode || !creditCardHolderInfo.addressNumber) {
+                return res.status(400).json({ sucesso: false, erro: 'Dados do titular do cartão incompletos.' });
+            }
+        }
+
+        // PASSO C: Cálculo das taxas sobre o total real
+        let custoTaxasTotal = valorFinalCobranca * CONFIG_FINANCEIRA.impostoGoverno;
+        if (metodoPuro === 'CARTAO') {
             custoTaxasTotal += (valorFinalCobranca * CONFIG_FINANCEIRA.taxaAsaasCartaoPct) + CONFIG_FINANCEIRA.taxaAsaasCartaoFixo;
         } else {
             custoTaxasTotal += CONFIG_FINANCEIRA.taxaAsaasPix;
         }
 
-        // ==========================================
-        // PASSO D: RATEIO (PROTEGENDO O LUCRO DO AFILIADO) 🛡️
-        // ==========================================
+        // PASSO D: Rateio proporcional
         const lucroOperacionalTotal = lucroBrutoLoja + lucroBrutoAfiliado;
         let comissaoLiquidaAfiliado = 0;
         let parteTaxaAfiliado = 0;
-        let parteTaxaLoja = custoTaxasTotal;
-        let lucroLiquidoLoja = lucroBrutoLoja - custoTaxasTotal;
 
         if (lucroOperacionalTotal > 0 && lucroBrutoAfiliado > 0) {
-            // O peso é calculado sobre o lucro bruto DOS PRODUTOS
             const pesoAfiliado = lucroBrutoAfiliado / lucroOperacionalTotal;
-            
-            // Mas a taxa a ser paga agora é maior (pois inclui a taxa sobre os juros)
             parteTaxaAfiliado = custoTaxasTotal * pesoAfiliado;
-            
-            // Isso vai reduzir a comissão líquida, corrigindo o valor
             comissaoLiquidaAfiliado = lucroBrutoAfiliado - parteTaxaAfiliado;
-            
-            parteTaxaLoja = custoTaxasTotal - parteTaxaAfiliado;
-            lucroLiquidoLoja = lucroBrutoLoja - parteTaxaLoja;
         }
         if (comissaoLiquidaAfiliado < 0) comissaoLiquidaAfiliado = 0;
 
-        // ==========================================
-        // PASSO E: GERAÇÃO DO LINK ASAAS
-        // ==========================================
+        // PASSO E: Chamada ao Asaas (PIX direto ou Cartão transparente)
         let dadosAsaas;
-        
+
         if (metodoPuro === 'CARTAO') {
-            dadosAsaas = await criarLinkPagamento(
-                cliente, 
-                valorFinalCobranca, // Valor COM juros
-                `Pedido Cartão (${numParcelas}x) - AutoPeças`,
+            // IP real do cliente (atrás do proxy da Render)
+            const forwarded = req.headers['x-forwarded-for'];
+            const remoteIp = (forwarded ? forwarded.split(',')[0].trim() : (req.socket?.remoteAddress || ''))
+                .replace(/^::ffff:/, '');
+
+            dadosAsaas = await criarCobrancaCartaoDireto({
+                cliente,
+                valorTotal: valorFinalCobranca,
+                descricao: `Pedido Cartão (${numParcelas}x) - VUNN AutoPeças`,
                 walletIdAfiliado,
-                comissaoLiquidaAfiliado,
-                numParcelas
-            );
+                comissaoAfiliado: comissaoLiquidaAfiliado,
+                qtdeParcelas: numParcelas,
+                creditCard,
+                creditCardHolderInfo,
+                remoteIp
+            });
         } else {
-            dadosAsaas = await criarCobrancaPixDireto( 
-                cliente, 
-                valorTotalProdutos, // Pix é valor base
-                `Pedido PIX - AutoPeças`,
+            dadosAsaas = await criarCobrancaPixDireto(
+                cliente,
+                valorTotalProdutos,
+                'Pedido PIX - VUNN AutoPeças',
                 walletIdAfiliado,
                 comissaoLiquidaAfiliado
             );
         }
 
-        // --- LOG DE AUDITORIA ---
-        console.log(`
-        ============================================================
-        📊 AUDITORIA CORRIGIDA - MÉTODO: ${metodoPuro} (${numParcelas}x)
-        ============================================================
-        💰 PRODUTOS (BASE):      R$ ${valorTotalProdutos.toFixed(2)}
-        📈 VALOR COM JUROS:      R$ ${valorFinalCobranca.toFixed(2)}
-        🧾 TAXAS TOTAIS (REAL):  R$ ${custoTaxasTotal.toFixed(2)} (Base calc: R$ ${valorFinalCobranca.toFixed(2)})
-        
-        ⚖️ RATEIO FINAL:
-        🤝 AFILIADO:
-           - Lucro Bruto (Prod): R$ ${lucroBrutoAfiliado.toFixed(2)}
-           - Taxa Proporcional: -R$ ${parteTaxaAfiliado.toFixed(2)}
-           - COMISSÃO FINAL:     R$ ${comissaoLiquidaAfiliado.toFixed(2)}
-        ============================================================
-        `);
+        // Salva installment ID quando for parcelado (facilita rastreio de todas as parcelas no webhook)
+        const asaasIdParaSalvar = (metodoPuro === 'CARTAO' && dadosAsaas.installment)
+            ? dadosAsaas.installment
+            : dadosAsaas.id;
 
-        // 🟢 SALVA O PEDIDO
         const novoPedido = await prisma.pedido.create({
             data: {
                 clienteNome: cliente.nome,
@@ -1738,27 +1734,37 @@ app.post('/api/checkout/pix', async (req, res) => {
                 valorTotal: (metodoPuro === 'CARTAO') ? valorFinalCobranca : valorTotalProdutos,
                 itens: JSON.stringify(itensParaBanco),
                 status: 'AGUARDANDO_PAGAMENTO',
-                asaasId: dadosAsaas.id, 
-                afiliadoId: idFinalAfiliado, 
-                comissaoGerada: comissaoLiquidaAfiliado,
-                metodoPagamento: metodoPuro 
+                asaasId: asaasIdParaSalvar,
+                afiliadoId: idFinalAfiliado,
+                comissaoGerada: Number(comissaoLiquidaAfiliado.toFixed(2)),
+                metodoPagamento: metodoPuro
             }
         });
+
+        // Cartão pode voltar CONFIRMED na hora
+        let aprovadoNaHora = false;
+        if (metodoPuro === 'CARTAO' && (dadosAsaas.status === 'CONFIRMED' || dadosAsaas.status === 'RECEIVED')) {
+            await aprovarPedidoEProcessar(novoPedido.id);
+            aprovadoNaHora = true;
+        }
 
         res.json({
             sucesso: true,
             pedidoId: novoPedido.id,
             valorFinal: novoPedido.valorTotal,
+            metodoPagamento: metodoPuro,
+            statusPagamento: aprovadoNaHora ? 'APROVADO' : (dadosAsaas.status || 'PENDING'),
+            aprovado: aprovadoNaHora,
             pix: {
-                payload: dadosAsaas.payload,           
-                encodedImage: dadosAsaas.encodedImage  
-            }, 
-            linkPagamento: dadosAsaas.invoiceUrl       
+                payload: dadosAsaas.payload,
+                encodedImage: dadosAsaas.encodedImage
+            },
+            linkPagamento: dadosAsaas.invoiceUrl
         });
-
     } catch (e) {
-        console.error("Erro checkout:", e);
-        res.status(500).json({ erro: e.message });
+        console.error('Erro checkout:', e.message);
+        const status = e.statusCode >= 400 && e.statusCode < 500 ? e.statusCode : 500;
+        res.status(status).json({ sucesso: false, erro: e.message });
     }
 });
 
@@ -1769,81 +1775,87 @@ app.post('/api/checkout/pix', async (req, res) => {
 // ==============================================================
 // 🤖 WEBHOOK ASAAS (ATUALIZAÇÃO AUTOMÁTICA)
 // ==============================================================
+// Função única com trava atômica: evita aprovar duas vezes mesmo se
+// o cartão aprovar na hora E o webhook de cada parcela chegar em seguida
+async function aprovarPedidoEProcessar(pedidoId) {
+    const atualizou = await prisma.pedido.updateMany({
+        where: {
+            id: pedidoId,
+            status: { notIn: ['APROVADO', 'PAGO'] }
+        },
+        data: { status: 'APROVADO' }
+    });
+
+    if (atualizou.count === 0) return false;
+
+    const pedido = await prisma.pedido.findUnique({ where: { id: pedidoId } });
+    if (!pedido) return false;
+
+    try {
+        await enviarPedidoParaTiny(pedido);
+    } catch (err) {
+        console.error(`Erro ao enviar pedido #${pedido.id} para Tiny:`, err);
+    }
+
+    if (pedido.afiliadoId && pedido.comissaoGerada > 0) {
+        await prisma.afiliado.update({
+            where: { id: pedido.afiliadoId },
+            data: { saldo: { increment: pedido.comissaoGerada } }
+        });
+        console.log(`💰 Comissão liberada: R$ ${pedido.comissaoGerada.toFixed(2)}`);
+    }
+
+    try {
+        const listaItens = JSON.parse(pedido.itens);
+        for (const item of listaItens) {
+            await prisma.produto.update({
+                where: { id: item.id },
+                data: { estoque: { decrement: item.qtd } }
+            });
+        }
+        console.log('📦 Estoque atualizado!');
+    } catch (err) {
+        console.error('Erro ao baixar estoque:', err);
+    }
+
+    console.log(`✅ PEDIDO #${pedido.id} APROVADO COM SUCESSO!`);
+    return true;
+}
+
 app.post('/api/webhook/asaas', async (req, res) => {
     try {
-        // 1. SEGURANÇA
         const tokenRecebido = req.headers['asaas-access-token'];
         if (tokenRecebido !== process.env.ASAAS_WEBHOOK_TOKEN) {
             return res.status(401).json({ error: 'Token inválido' });
         }
 
         const { event, payment } = req.body;
+        if (!payment || !payment.id) {
+            return res.json({ received: true });
+        }
+
         console.log(`🔔 Webhook: ${event} | ID: ${payment.id}`);
 
-        // 2. VERIFICA SE O PAGAMENTO FOI CONFIRMADO
         if (event === 'PAYMENT_CONFIRMED' || event === 'PAYMENT_RECEIVED') {
-            
-            // 🟢 ATUALIZAÇÃO: Busca pelo ID do Pagamento OU pelo ID do Link
+            const criteriosBusca = [{ asaasId: payment.id }];
+            if (payment.paymentLink) criteriosBusca.push({ asaasId: payment.paymentLink });
+            if (payment.installment) criteriosBusca.push({ asaasId: payment.installment });
+
             const pedido = await prisma.pedido.findFirst({
-                where: { 
-                    OR: [
-                        { asaasId: payment.id },          // Se foi cobrança direta
-                        { asaasId: payment.paymentLink }  // Se foi Link de Pagamento
-                    ]
-                }
+                where: { OR: criteriosBusca }
             });
 
             if (!pedido) {
-                console.log("⚠️ Pedido não encontrado para este pagamento.");
+                console.log('⚠️ Pedido não encontrado para este pagamento.');
                 return res.json({ received: true });
             }
 
-            // Evita processar duas vezes se já estiver aprovado
-            if (pedido.status === 'APROVADO' || pedido.status === 'PAGO') {
-                return res.json({ received: true });
-            }
-
-            // =================================================
-            // 3. ATUALIZAÇÕES NO BANCO DE DADOS
-            // =================================================
-            
-            // A. Atualiza Status do Pedido
-            await prisma.pedido.update({
-                where: { id: pedido.id },
-                data: { status: 'APROVADO' }
-            });
-            await enviarPedidoParaTiny(pedido);
-
-            // B. Libera Comissão do Afiliado (se tiver)
-            if (pedido.afiliadoId && pedido.comissaoGerada > 0) {
-                await prisma.afiliado.update({
-                    where: { id: pedido.afiliadoId },
-                    data: { saldo: { increment: pedido.comissaoGerada } }
-                });
-                console.log(`💰 Comissão liberada: R$ ${pedido.comissaoGerada}`);
-            }
-
-            // C. Baixa no Estoque
-            try {
-                const listaItens = JSON.parse(pedido.itens);
-                for (const item of listaItens) {
-                    await prisma.produto.update({
-                        where: { id: item.id },
-                        data: { estoque: { decrement: item.qtd } }
-                    });
-                }
-                console.log("📦 Estoque atualizado!");
-            } catch (err) {
-                console.error("Erro ao baixar estoque:", err);
-            }
-
-            console.log(`✅ PEDIDO #${pedido.id} APROVADO COM SUCESSO!`);
+            await aprovarPedidoEProcessar(pedido.id);
         }
 
         res.json({ received: true });
-
     } catch (error) {
-        console.error("Erro Fatal no Webhook:", error);
+        console.error('Erro Fatal no Webhook:', error);
         res.status(500).json({ error: 'Erro interno' });
     }
 });

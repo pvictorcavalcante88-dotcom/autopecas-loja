@@ -26,6 +26,12 @@ const LISTA_CARROS = [
 
 ];
 
+const FATOR_ASAAS_PARCELAS = {
+    1: 1.000, 2: 1.000, 3: 1.050, 4: 1.064,
+    5: 1.078, 6: 1.092, 7: 1.106, 8: 1.120,
+    9: 1.133, 10: 1.147, 11: 1.161, 12: 1.175
+};
+
 
 // --- FUNÇÕES UTILITÁRIAS ---
 function formatarMoeda(valor) {
@@ -598,87 +604,86 @@ function irParaCheckoutAfiliado() { window.location.href = 'checkout.html'; }
 
 
 /* ==============================================================
-   CHECKOUT (MÁGICA DO SALVAMENTO AUTOMÁTICO)
+   CHECKOUT (MÁGICA DO SALVAMENTO AUTOMÁTICO + CARTÃO TRANSPARENTE)
    ============================================================== */
 async function carregarPaginaCheckout() {
-    // 1. Verifica itens no carrinho
     const carrinho = getCarrinho();
     const afiliadoLogado = localStorage.getItem('afiliadoLogado');
 
-    // --- BLOQUEIO DE SEGURANÇA INTELIGENTE ---
     if (!afiliadoLogado && carrinho.length === 0) {
-        window.location.href = "afiliado_login.html"; // Ou index.html
+        window.location.href = "afiliado_login.html";
         return;
     }
-    // ------------------------------------------
 
     const listaResumo = document.querySelector('.summary-item-list');
     const areaBotoes = document.querySelector('.order-summary-box');
     const totalEl = document.getElementById('cart-total');
-    
+
     if (!listaResumo) return;
 
-    if (carrinho.length === 0) { 
-        listaResumo.innerHTML = '<p>Carrinho vazio.</p>'; 
-        return; 
+    if (carrinho.length === 0) {
+        window.SUBTOTAL_BASE_CHECKOUT = 0;
+        listaResumo.innerHTML = '<p>Carrinho vazio.</p>';
+        if (totalEl) totalEl.textContent = formatarMoeda(0);
+        return;
     }
 
     let subtotal = 0;
-    let itensParaProcessar = []; 
+    let itensParaProcessar = [];
     let html = '';
 
     for (const item of carrinho) {
         try {
             const response = await fetch(`${API_URL}/products/${item.id}`);
             if (!response.ok) continue;
-            
+
             const p = await response.json();
             const precoBase = parseFloat(item.preco || p.price || p.preco_novo);
-            
-            // Se tem margem customizada no item, usa. Se não, usa a global.
-            let margem = (item.customMargin !== undefined) ? item.customMargin : ((FATOR_GLOBAL - 1) * 100);
-            
+            const margem = (item.customMargin !== undefined && item.customMargin !== null)
+                ? parseFloat(item.customMargin)
+                : ((FATOR_GLOBAL - 1) * 100);
+
             const precoFinal = precoBase * (1 + (margem / 100));
             const totalItem = precoFinal * item.quantidade;
             subtotal += totalItem;
-            
-            // 🔥 AQUI ESTÁ A MUDANÇA PRINCIPAL 🔥
-            // Usamos a função auxiliar para criar o nome completo com o carro
-            const nomeExibir = montarNomeCompleto(item, p); 
-            // -----------------------------------------------------------
+
+            const nomeExibir = montarNomeCompleto(item, p);
 
             itensParaProcessar.push({
-                nome: nomeExibir, // <--- Salvamos o nome completo aqui para o PDF/Zap
-                qtd: item.quantidade, 
-                unitario: precoFinal, 
-                total: totalItem, 
-                id: p.id, 
-                customMargin: margem 
+                nome: nomeExibir,
+                qtd: item.quantidade,
+                unitario: precoFinal,
+                total: totalItem,
+                id: p.id,
+                customMargin: margem
             });
 
-            html += `<div class="summary-item" style="display:flex; justify-content:space-between; padding:10px; border-bottom:1px solid #eee;">
+            html += `<div class="summary-item" style="display:flex; justify-content:space-between; padding:10px 0; border-bottom:1px solid #f1f5f9;">
                 <span>(${item.quantidade}x) ${nomeExibir}</span> <strong>${formatarMoeda(totalItem)}</strong>
             </div>`;
         } catch (e) { console.error(e); }
     }
 
+    subtotal = Number(subtotal.toFixed(2));
+    window.SUBTOTAL_BASE_CHECKOUT = subtotal;
+
     listaResumo.innerHTML = html;
-    if(totalEl) totalEl.textContent = formatarMoeda(subtotal);
+    if (totalEl) totalEl.textContent = formatarMoeda(subtotal);
 
-    // Remove botões antigos para não duplicar
-    const containerAntigo = document.getElementById('container-botoes-dinamicos');
-    if(containerAntigo) containerAntigo.remove();
-
-    // Cria container novo
-    const container = document.createElement('div');
-    container.id = "container-botoes-dinamicos";
+    // Reaproveita o container do novo checkout.html (mantém botão acima de "Voltar ao Carrinho")
+    let container = document.getElementById('container-botoes-dinamicos');
+    if (!container) {
+        container = document.createElement('div');
+        container.id = "container-botoes-dinamicos";
+        if (areaBotoes) areaBotoes.appendChild(container);
+    }
+    container.innerHTML = '';
     container.style.marginTop = "20px";
-    container.style.display = "flex"; 
-    container.style.flexDirection = "column"; 
+    container.style.display = "flex";
+    container.style.flexDirection = "column";
     container.style.gap = "10px";
 
     if (afiliadoLogado) {
-        // --- VISÃO DO AFILIADO (Gerar Links) ---
         const dadosAfiliado = JSON.parse(afiliadoLogado);
         container.innerHTML = `
             <button id="btn-zap" onclick="gerarLinkZap('${dadosAfiliado.codigo}', ${subtotal})" class="btn-place-order" style="background:#27ae60;">
@@ -690,24 +695,24 @@ async function carregarPaginaCheckout() {
         `;
         window.ITENS_CHECKOUT = itensParaProcessar;
     } else {
-        // --- VISÃO DO CLIENTE (Pagar) ---
         const btnPagar = document.createElement('button');
-        btnPagar.id = "btn-finalizar-pix"; // Damos um ID para manipular o texto depois
-        btnPagar.className = "btn-place-order"; 
-        btnPagar.style.background = "#27ae60"; // Verde Asaas
+        btnPagar.id = "btn-finalizar-pix";
+        btnPagar.type = "button";
+        btnPagar.className = "btn-place-order";
+        btnPagar.style.background = "#27ae60";
         btnPagar.innerHTML = `<i class="ph ph-qr-code"></i> Gerar PIX e Pagar`;
-        
-        // AQUI ESTÁ O PULO DO GATO: Chama a função nova
-        btnPagar.onclick = () => finalizarCompraAsaas(); 
-        
+        btnPagar.onclick = () => finalizarCompraAsaas();
+
         container.appendChild(btnPagar);
     }
-    
-    if(areaBotoes) areaBotoes.appendChild(container);
-    
-    // Esconde o botão original do template (HTML estático) se existir
+
+    // Esconde eventual botão estático antigo fora do container
     const btnOriginal = document.querySelector('.btn-place-order:not(#container-botoes-dinamicos button)');
-    if(btnOriginal) btnOriginal.style.display = 'none';
+    if (btnOriginal) btnOriginal.style.display = 'none';
+
+    // Já preenche as opções do <select> com valores reais e sincroniza botão/total
+    preencherOpcoesParcelas(subtotal);
+    toggleParcelas();
 }
 
 // --- FUNÇÃO "SILENCIOSA" PARA SALVAR ORÇAMENTO --- 
@@ -1007,10 +1012,6 @@ async function gerarPDFCustom() {
     doc.save(`Orcamento_${nomeLimpo}.pdf`);
 }
 
-// Função auxiliar caso não exista no seu escopo global
-function formatarMoeda(valor) {
-    return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-}
 
 function gerarPayloadUrl() {
     const itens = window.ITENS_CHECKOUT || [];
@@ -1292,108 +1293,109 @@ function calcularTotalVisual(carrinho) {
 }
 
 // 🟢 FUNÇÃO DE FINALIZAR COM ASAAS (ATUALIZADA COM SELEÇÃO DE PAGAMENTO)
-// 🟢 FUNÇÃO DE FINALIZAR COM ASAAS E TINY (ATUALIZADA)
 async function finalizarCompraAsaas() {
-
-    const checkEstoque = await verificarEstoqueAntesDePagar();
-    if (!checkEstoque.aprovado) {
-        return; // Para tudo se o estoque falhou. O Modal já abriu.
-    }
-    // 1. PEGAR DADOS DO FORMULÁRIO
-// 1. CAPTURA DOS INPUTS (Usando IDs que conferimos antes)
-    const nome = document.getElementById('nome_cliente').value.trim(); 
+    // 1. CAPTURA DOS INPUTS
+    const nome = document.getElementById('nome_cliente')?.value.trim() || '';
     const emailContato = document.getElementById('input-email-contato')?.value.trim() || '';
     const telefone = document.getElementById('input-telefone')?.value.trim() || '';
-    const endereco = document.getElementById('rua').value.trim(); 
-    const numero = document.getElementById('numero')?.value.trim();
-    const bairro = document.getElementById('input-bairro')?.value.trim();
-    const cidadeInput = document.getElementById('input-cidade')?.value.trim();
-    const ufInput = document.getElementById('uf')?.value.trim();
-    const cep = document.getElementById('cep')?.value.trim() || "00000000";
+    const endereco = document.getElementById('rua')?.value.trim() || '';
+    const numero = document.getElementById('numero')?.value.trim() || '';
+    const bairro = document.getElementById('input-bairro')?.value.trim() || '';
+    const cidadeInput = document.getElementById('input-cidade')?.value.trim() || '';
+    const ufInput = document.getElementById('uf')?.value.trim() || '';
+    const cep = document.getElementById('cep')?.value.trim() || '00000000';
 
-    // 🔴 LOG DE TESTE NO NAVEGADOR (Aperte F12 para ver se aparece Maceió aqui)
-    console.log("Dados capturados no site:", { cidadeInput, ufInput });
-
-    // --- PROTEÇÃO PARA NÃO ENVIAR A PALAVRA "CIDADE" ---
-    // Se o campo estiver vazio ou for a palavra "Cidade", usamos Maceio como fallback
     const cidade = (cidadeInput && cidadeInput.toLowerCase() !== "cidade") ? cidadeInput : "Maceio";
     const uf = (ufInput && ufInput.toLowerCase() !== "uf") ? ufInput.toUpperCase() : "AL";
-    // ------------------------------------------
 
-    // ... restante das validações de CPF e botões ...
-    
+    let doc = document.getElementById('input-doc-cliente')?.value || '';
+    if (!doc) doc = document.getElementById('doc-busca')?.value || '';
 
-    // Tenta pegar o CPF do campo de busca ou do input específico
-    let doc = document.getElementById('input-doc-cliente')?.value;
-    if (!doc) doc = document.getElementById('doc-busca')?.value;
-    
-    // Validações Básicas
-    // 🔴 VALIDAÇÃO RIGOROSA (O Tiny exige isso)
+    // 2. VALIDAÇÃO DE ENTREGA ANTES DE CONSULTAR ESTOQUE
     if (!nome || !endereco || !numero || !bairro || !cidadeInput || !ufInput) {
-        return alert("⚠️ Por favor, preencha o endereço completo (Rua, Número, Bairro, Cidade e UF).");
+        return alert("⚠️ Por favor, preencha o endereço completo (Nome, Rua, Número, Bairro, Cidade e UF).");
     }
 
-    if (!doc) {
-        doc = prompt("CPF obrigatório para nota fiscal. Digite apenas números:");
-        if(!doc) return;
-        if(document.getElementById('doc-busca')) document.getElementById('doc-busca').value = doc;
+    const cpfLimpo = doc.replace(/\D/g, '');
+    if (cpfLimpo.length !== 11 && cpfLimpo.length !== 14) {
+        alert("⚠️ Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido.");
+        document.getElementById('input-doc-cliente')?.focus();
+        return;
     }
 
-    // Limpa o CPF (deixa só números)
-    const cpfLimpo = doc.replace(/\D/g,'');
-    if (cpfLimpo.length < 11) return alert("CPF inválido.");
+    // 3. IDENTIFICA MÉTODO E VALIDA CARTÃO (SE ESCOLHIDO)
+    const radioCartao = document.getElementById('pagamento-cartao');
+    const metodoEscolhido = (radioCartao && radioCartao.checked) ? 'CARTAO' : 'PIX';
+    let qtdeParcelas = 1;
+    let dadosCartao = null;
 
-    // Atualiza botão para feedback visual
+    if (metodoEscolhido === 'CARTAO') {
+        if (typeof window.obterDadosCartaoCheckout !== 'function') {
+            return alert("Formulário de cartão indisponível. Atualize a página e tente novamente.");
+        }
+
+        dadosCartao = window.obterDadosCartaoCheckout();
+        if (!dadosCartao.valido) {
+            return alert("⚠️ " + dadosCartao.erro);
+        }
+
+        qtdeParcelas = dadosCartao.parcelas;
+    }
+
+    // 4. VALIDAÇÃO DE ESTOQUE EM TEMPO REAL
+    const checkEstoque = await verificarEstoqueAntesDePagar();
+    if (!checkEstoque.aprovado) {
+        return;
+    }
+
     const btn = document.getElementById('btn-finalizar-pix');
-    if(btn) { btn.innerHTML = "Processando..."; btn.disabled = true; }
+    const restaurarBotao = () => {
+        if (btn) btn.disabled = false;
+        if (typeof toggleParcelas === 'function') toggleParcelas();
+    };
 
-    const carrinho = JSON.parse(localStorage.getItem('nossoCarrinho') || '[]');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = metodoEscolhido === 'CARTAO'
+            ? '<i class="ph ph-spinner ph-spin"></i> Processando cartão...'
+            : '<i class="ph ph-spinner ph-spin"></i> Gerando PIX...';
+    }
+
+    const carrinho = getCarrinho();
 
     try {
-        // Pega a margem global salva (fallback)
-        const margemGlobal = parseFloat(localStorage.getItem('minhaMargem') || 0);
+        const margemFallback = (FATOR_GLOBAL - 1) * 100;
 
-        // Prepara os itens garantindo que a margem vá correta
         const itensParaEnviar = carrinho.map(i => {
-            let margemFinal = (i.customMargin !== undefined && i.customMargin !== null) 
-                              ? i.customMargin 
-                              : margemGlobal;
+            const margemFinal = (i.customMargin !== undefined && i.customMargin !== null)
+                ? parseFloat(i.customMargin)
+                : margemFallback;
 
-            let precoBase = parseFloat(i.preco || i.preco_novo || 0);
-            let precoComMargem = precoBase * (1 + (margemFinal / 100));  
-            if (precoComMargem <= 0) precoComMargem = 0.01;              
-            
-            return { 
-                id: i.id, 
-                tinyId: i.tinyId || null, // ✅ AGORA PASSA O ID REAL DO TINY
+            const precoBase = parseFloat(i.preco || i.preco_novo || 0);
+            let precoComMargem = precoBase * (1 + (margemFinal / 100));
+            if (precoComMargem <= 0) precoComMargem = 0.01;
+
+            return {
+                id: i.id,
+                tinyId: i.tinyId || null,
                 quantidade: i.quantidade,
                 preco: precoComMargem.toFixed(2),
                 customMargin: parseFloat(margemFinal)
             };
         });
 
-        // Verifica se o cliente marcou a bolinha (radio button) do Cartão no HTML
-        let metodoEscolhido = 'PIX'; 
-        const radioCartao = document.getElementById('pagamento-cartao'); 
-        let qtdeParcelas = 1;
-        const selectParcelas = document.getElementById('parcelas-select'); // Verifique se o ID no HTML é esse mesmo
-        
-        if (radioCartao && radioCartao.checked) {
-            metodoEscolhido = 'CARTAO';
-            if (selectParcelas) {
-                qtdeParcelas = parseInt(selectParcelas.value);
-            }
-        }
-
-        console.log(`Enviando método: ${metodoEscolhido} | Parcelas: ${qtdeParcelas}x`);
-
         const payload = {
-            cliente: { 
-                nome: nome, 
-                documento: cpfLimpo, 
-                email: emailContato || 'cliente@sememail.com', 
-                telefone: telefone, 
-                endereco: endereco 
+            cliente: {
+                nome,
+                documento: cpfLimpo,
+                email: emailContato || (dadosCartao?.creditCardHolderInfo?.email) || 'cliente@sememail.com',
+                telefone,
+                endereco,
+                numero,
+                bairro,
+                cep,
+                cidade,
+                uf
             },
             itens: itensParaEnviar,
             afiliadoId: null,
@@ -1402,19 +1404,21 @@ async function finalizarCompraAsaas() {
             parcelasSelecionadas: qtdeParcelas
         };
 
-        // Verifica se tem afiliado logado ou código de referência
+        if (metodoEscolhido === 'CARTAO' && dadosCartao) {
+            payload.creditCard = dadosCartao.creditCard;
+            payload.creditCardHolderInfo = dadosCartao.creditCardHolderInfo;
+        }
+
         const afLogado = localStorage.getItem('afiliadoLogado');
         const refCode = localStorage.getItem('afiliadoCodigo');
-        
-        if(afLogado) {
+
+        if (afLogado) {
             const dadosAf = JSON.parse(afLogado);
             payload.afiliadoId = dadosAf.id;
         } else if (refCode) {
             payload.afiliadoCodigo = refCode;
         }
 
-        // ENVIA PARA O BACKEND (Pagamento)
-        const API_URL = ''; // Ajuste se necessário
         const res = await fetch(`${API_URL}/api/checkout/pix`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -1423,60 +1427,66 @@ async function finalizarCompraAsaas() {
 
         const data = await res.json();
 
-        if (res.ok) {
-        
-            // ✅ SUCESSO NO PAGAMENTO! AGORA DISPARAMOS O TINY EM PARALELO
+        if (res.ok && data.sucesso !== false) {
             const totalRealDoPedido = data.valorFinal || 0;
-            // 🔥 INTEGRAÇÃO TINY AQUI 🔥
-            // Preparamos o objeto completo para a função criarPedidoNoTiny
+
+            // ⚠️ Atenção: o webhook no server.js também chama enviarPedidoParaTiny(pedido).
+            // Se ambos estiverem ativos, o pedido pode duplicar no Tiny.
             const dadosClienteTiny = {
-                nome: nome,
-                documento: doc.replace(/\D/g,''),
-                email: emailContato,
-                telefone: telefone,
-                endereco: endereco,
+                nome,
+                documento: cpfLimpo,
+                email: payload.cliente.email,
+                telefone,
+                endereco,
                 numero: numero || "0",
                 bairro: bairro || "Centro",
-                cep: cep,
-                cidade: cidade, // Agora vai Maceio ou o que você digitou
-                uf: uf          // Agora vai AL ou o que você digitou
+                cep,
+                cidade,
+                uf
             };
 
-            // Chamamos a função sem 'await' para não travar a tela do usuário
-            // O pedido será criado no Tiny em segundo plano
             if (typeof criarPedidoNoTiny === 'function') {
                 criarPedidoNoTiny(dadosClienteTiny, carrinho, totalRealDoPedido).then(tinyId => {
-                    console.log("🛒 Pedido Tiny processado. ID/Número: ", tinyId);
+                    console.log("🛒 Pedido Tiny processado. ID/Número:", tinyId);
+                });
+            }
+
+            // Limpa carrinho e atualiza ícone do header
+            localStorage.removeItem('nossoCarrinho');
+            atualizarIconeCarrinho();
+
+            const containerBotoes = document.getElementById('container-botoes-dinamicos');
+
+            if (metodoEscolhido === 'CARTAO') {
+                if (containerBotoes) {
+                    containerBotoes.innerHTML = `<p style="color:${data.aprovado ? '#27ae60' : '#d97706'}; text-align:center; font-weight:bold;">
+                        ${data.aprovado ? 'Pagamento aprovado com sucesso!' : 'Pedido recebido e em análise!'}
+                    </p>`;
+                }
+
+                mostrarModalResultadoCartao({
+                    aprovado: Boolean(data.aprovado),
+                    pedidoId: data.pedidoId,
+                    mensagem: data.aprovado
+                        ? 'Seu pagamento no cartão foi confirmado e já estamos preparando o seu pedido.'
+                        : 'Recebemos seu pedido. A operadora está finalizando a análise e atualizaremos em breve.'
                 });
             } else {
-                console.warn("Função criarPedidoNoTiny não encontrada.");
+                mostrarModalPix(data.pix, data.linkPagamento, metodoEscolhido);
+                if (containerBotoes) {
+                    containerBotoes.innerHTML = '<p style="color:#27ae60; text-align:center; font-weight:bold;">Pedido Realizado com Sucesso!</p>';
+                }
             }
-            // 🔥 FIM DA INTEGRAÇÃO TINY 🔥
-
-
-            // Mostra o Modal com o Link/QR Code
-            mostrarModalPix(data.pix, data.linkPagamento, metodoEscolhido);
-            
-            // Limpa o carrinho e avisa na tela
-            localStorage.removeItem('nossoCarrinho');
-            const containerBotoes = document.getElementById('container-botoes-dinamicos');
-            if(containerBotoes) containerBotoes.innerHTML = '<p style="color:#27ae60; text-align:center; font-weight:bold;">Pedido Realizado com Sucesso!</p>';
-        
         } else {
-            // ERRO DO SERVIDOR
+            // Não limpa o carrinho se o cartão for recusado ou houver erro
             alert("Erro: " + (data.erro || "Falha ao processar pedido."));
-            if(btn) { btn.disabled = false; btn.innerHTML = "Tentar Novamente"; }
+            restaurarBotao();
         }
-
-        console.log("📤 PACOTE SENDO ENVIADO PRO SERVIDOR:", JSON.stringify(itensParaEnviar, null, 2));
-
     } catch (e) {
-        // ERRO DE CONEXÃO
-        console.error(e);
+        console.error("Erro no checkout:", e.message);
         alert("Erro de conexão com o servidor.");
-        if(btn) { btn.disabled = false; btn.innerHTML = "Tentar Novamente"; }
+        restaurarBotao();
     }
-
 }
 
 function mostrarModalPix(pixData, linkPagamento, metodoEscolhido) {
@@ -1629,17 +1639,6 @@ function calcularSimulacaoLiquida(precoBase, margemPorcentagem, parcelas = 1, pr
     };
 }
 
-// Adicione isso no seu script.js para mudar o texto do botão
-document.addEventListener('change', (e) => {
-    if (e.target.name === 'metodo-pagamento') {
-        const btn = document.getElementById('btn-finalizar-pix');
-        if (btn) {
-            btn.innerHTML = e.target.id === 'pagamento-cartao' 
-                ? '<i class="ph ph-credit-card"></i> Finalizar com Cartão' 
-                : '<i class="ph ph-qr-code"></i> Finalizar e Gerar PIX';
-        }
-    }
-});
 
 // ============================================================
 // 🏭 INTEGRAÇÃO TINY (Envia o pedido para o ERP)
@@ -1718,101 +1717,152 @@ async function criarPedidoNoTiny(dadosCliente, carrinho, valorTotalComJuros) {
 
 // Função auxiliar para calcular o Total Base (Sem Juros)
 function calcularTotalBase() {
+    if (typeof window.SUBTOTAL_BASE_CHECKOUT === 'number') {
+        return window.SUBTOTAL_BASE_CHECKOUT;
+    }
+
     const carrinho = JSON.parse(localStorage.getItem('nossoCarrinho') || '[]');
-    const margemGlobal = parseFloat(localStorage.getItem('minhaMargem') || 0);
-    
+    const margemFallback = (FATOR_GLOBAL - 1) * 100;
+
     return carrinho.reduce((acc, item) => {
-        let margem = (item.customMargin !== undefined) ? item.customMargin : margemGlobal;
-        let precoBase = parseFloat(item.preco || item.preco_novo || 0);
-        let precoFinal = precoBase * (1 + (margem / 100));
-        return acc + (precoFinal * item.quantidade);
+        const margem = (item.customMargin !== undefined && item.customMargin !== null)
+            ? parseFloat(item.customMargin)
+            : margemFallback;
+        const precoBase = parseFloat(item.preco || item.preco_novo || 0);
+        const precoFinal = precoBase * (1 + (margem / 100));
+        return acc + (precoFinal * (item.quantidade || 1));
     }, 0);
 }
 
-// 1. Mostra/Esconde e Reseta valores
+function formatarBRL(valor) {
+    return Number(valor || 0).toLocaleString('pt-BR', {
+        style: 'currency',
+        currency: 'BRL'
+    });
+}
+
+function preencherOpcoesParcelas(totalBase) {
+    const select = document.getElementById('parcelas-select');
+    if (!select) return;
+
+    const selecionadoAtual = select.value || '1';
+
+    Array.from(select.options).forEach((opt) => {
+        const n = parseInt(opt.value, 10);
+        if (!n) return;
+
+        if (n <= 2) {
+            const parcela = totalBase / n;
+            opt.textContent = `${n}x de ${formatarBRL(parcela)} sem juros`;
+        } else {
+            const mult = FATOR_ASAAS_PARCELAS[n] || 1.175;
+            const total = Number((totalBase * mult).toFixed(2));
+            const parcela = total / n;
+            opt.textContent = `${n}x de ${formatarBRL(parcela)} (total ${formatarBRL(total)} c/ juros)`;
+        }
+    });
+
+    select.value = selecionadoAtual;
+}
+
+function atualizarBotaoPagamentoCheckout(isCartao, numParcelas = 1, valorParcela = 0) {
+    // Alvo EXCLUSIVO do botão de pagamento do cliente (nunca sobrescreve Zap/PDF do afiliado)
+    const btn = document.getElementById('btn-finalizar-pix');
+    if (!btn) return;
+
+    if (isCartao) {
+        btn.style.background = '#e67e22';
+        btn.innerHTML = `<i class="ph ph-lock-key"></i> Pagar no Cartão (${numParcelas}x de ${formatarBRL(valorParcela)})`;
+    } else {
+        btn.style.background = '#27ae60';
+        btn.innerHTML = `<i class="ph ph-qr-code"></i> Gerar PIX e Pagar`;
+    }
+}
+
 function toggleParcelas() {
     const radioCartao = document.getElementById('pagamento-cartao');
     const container = document.getElementById('container-parcelas');
     const displayTotal = document.getElementById('cart-total');
-    
+    const select = document.getElementById('parcelas-select');
+
     if (radioCartao && radioCartao.checked) {
-        // Se escolheu Cartão, mostra o simulador
-        container.style.display = 'block';
-        atualizarSimulacaoParcelas(); // Força recálculo
+        if (container) container.style.display = 'block';
+        atualizarSimulacaoParcelas();
     } else {
-        // Se escolheu PIX:
-        container.style.display = 'none';
-        
-        // 🟢 RESETA O PREÇO PARA O VALOR ORIGINAL (SEM JUROS)
+        if (container) container.style.display = 'none';
         const totalBase = calcularTotalBase();
-        if(displayTotal) displayTotal.innerText = formatarMoeda(totalBase);
-        
-        // Reseta o select para 1x
-        document.getElementById('parcelas-select').value = "1";
+        if (displayTotal) {
+            displayTotal.innerText = formatarBRL(totalBase);
+            displayTotal.style.color = '#2c3e50';
+        }
+        if (select) select.value = '1';
+        atualizarBotaoPagamentoCheckout(false);
     }
 }
 
-// 2. Faz a Conta e ATUALIZA O TOTAL DA TELA
 function atualizarSimulacaoParcelas() {
     const totalBase = calcularTotalBase();
-    const numParcelas = parseInt(document.getElementById('parcelas-select').value);
-    
-    const displayTotal = document.getElementById('cart-total'); // Onde mostra o preço grande
-    const infoDiv = document.getElementById('info-parcela');    // Onde mostra o detalhe pequeno
-    
+    const select = document.getElementById('parcelas-select');
+    const numParcelas = parseInt(select?.value || '1', 10);
+
+    preencherOpcoesParcelas(totalBase);
+
+    const displayTotal = document.getElementById('cart-total');
+    const infoDiv = document.getElementById('info-parcela');
+
     let totalComJuros = totalBase;
-    let valorParcela = 0;
+    let valorParcela = totalBase / numParcelas;
 
-    // 🟢 TABELA EXATA DE REPASSE ASAAS (Taxa 2.99% + Antecipação 1.7%)
-    // Mantivemos 1x e 2x como 1.00 (Sem Juros) conforme a sua regra de negócio
-    const fatorAsaas = {
-        1: 1.000,
-        2: 1.000,
-        3: 1.050,  // 5,0% de juros total
-        4: 1.064,  // 6,4% de juros total
-        5: 1.078,  // 7,8% de juros total
-        6: 1.092,  // 9,2% de juros total
-        7: 1.106,  // 10,6% de juros total
-        8: 1.120,  // 12,0% de juros total
-        9: 1.133,  // 13,3% de juros total
-        10: 1.147, // 14,7% de juros total (Bate exatamente com os R$ 365,30 da simulação!)
-        11: 1.161, // 16,1% de juros total
-        12: 1.175  // 17,5% de juros total
-    };
-
-    // --- A REGRA DE JUROS ---
     if (numParcelas <= 2) {
-        // 1x ou 2x: SEM JUROS
-        totalComJuros = totalBase;
-        valorParcela = totalBase / numParcelas;
-        
-        if(infoDiv) {
-            infoDiv.innerHTML = `<span style="color:#27ae60">${numParcelas}x de ${formatarMoeda(valorParcela)}</span> (Sem Juros)`;
+        if (infoDiv) {
+            infoDiv.innerHTML = `<span style="color:#16a34a">${numParcelas}x de ${formatarBRL(valorParcela)}</span> sem juros`;
         }
     } else {
-        // 3x a 12x: COM JUROS (Usando a Tabela do Asaas)
-        const multiplicador = fatorAsaas[numParcelas] || 1.175; // Prevenção de falha
-        totalComJuros = totalBase * multiplicador;
+        const mult = FATOR_ASAAS_PARCELAS[numParcelas] || 1.175;
+        totalComJuros = Number((totalBase * mult).toFixed(2));
         valorParcela = totalComJuros / numParcelas;
+        const jurosExtra = totalComJuros - totalBase;
 
-        if(infoDiv) {
-            infoDiv.innerHTML = `
-                <span style="color:#e67e22">${numParcelas}x de ${formatarMoeda(valorParcela)}</span>
-            `;
+        if (infoDiv) {
+            infoDiv.innerHTML = `<span style="color:#d97706">${numParcelas}x de ${formatarBRL(valorParcela)}</span> &bull; Juros: ${formatarBRL(jurosExtra)}`;
         }
     }
 
-    // 🟢 Atualiza o "Total a Pagar" lá em cima
-    if(displayTotal) {
-        displayTotal.innerText = formatarMoeda(totalComJuros);
-        
-        // Efeito visual (fica laranja se tiver juros, verde se não)
-        if (numParcelas > 2) {
-            displayTotal.style.color = '#e67e22'; // Laranja (Aviso de Juros)
-        } else {
-            displayTotal.style.color = '#27ae60'; // Verde (Normal)
-        }
+    if (displayTotal) {
+        displayTotal.innerText = formatarBRL(totalComJuros);
+        displayTotal.style.color = numParcelas > 2 ? '#e67e22' : '#27ae60';
     }
+
+    atualizarBotaoPagamentoCheckout(true, numParcelas, valorParcela);
+}
+
+// Modal simples para exibir aprovação ou análise do cartão sem sair da loja
+function mostrarModalResultadoCartao({ aprovado, pedidoId, mensagem }) {
+    let modal = document.getElementById('modal-resultado-cartao');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'modal-resultado-cartao';
+        modal.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,0.82); display:flex; justify-content:center; align-items:center; z-index:10001; padding:16px;';
+        document.body.appendChild(modal);
+    }
+
+    const cor = aprovado ? '#27ae60' : '#d97706';
+    const icone = aprovado ? 'ph-check-circle' : 'ph-clock';
+    const titulo = aprovado ? 'Pagamento Aprovado!' : 'Pedido em Análise';
+
+    modal.innerHTML = `
+        <div style="background:#fff; padding:28px 22px; border-radius:14px; max-width:420px; width:100%; text-align:center;">
+            <div style="font-size:3.2rem; color:${cor}; margin-bottom:10px;"><i class="ph ${icone}"></i></div>
+            <h3 style="margin:0 0 8px; color:#1e293b;">${titulo}</h3>
+            <p style="color:#475569; margin:0 0 18px; line-height:1.5;">
+                Pedido <strong>#${pedidoId}</strong><br>${mensagem}
+            </p>
+            <button type="button" onclick="window.location.href='index.html'" style="width:100%; min-height:46px; background:${cor}; color:#fff; border:none; border-radius:9px; font-weight:800; font-size:1rem; cursor:pointer;">
+                Voltar para a Loja
+            </button>
+        </div>
+    `;
+    modal.style.display = 'flex';
 }
 
 // ============================================================

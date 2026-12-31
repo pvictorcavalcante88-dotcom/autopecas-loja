@@ -4,257 +4,948 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" href="/images/vunn-icon.png" type="image/png">
-    <title>Finalizar Pedido | vunn</title>
-    
+    <title>Finalizar Pedido | VUNN</title>
+
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
-    
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
 
-    <link rel="stylesheet" href="style.css?v=5"> 
-    
-    <style>
-        /* MANTENDO SEU CSS ORIGINAL */
-        body { background-color: #f4f7fa; }
+    <link rel="stylesheet" href="style.css?v=7">
 
+    <style>
+        :root {
+            --ck-primary: #2c3e50;
+            --ck-accent: #e67e22;
+            --ck-success: #27ae60;
+            --ck-success-soft: #eefaf3;
+            --ck-blue: #2563eb;
+            --ck-blue-soft: #eff6ff;
+            --ck-border: #e2e8f0;
+            --ck-text: #1e293b;
+            --ck-muted: #64748b;
+            --ck-bg: #f4f7fa;
+        }
+
+        body {
+            background-color: var(--ck-bg);
+            color: var(--ck-text);
+            margin: 0;
+        }
+
+        .checkout-page,
+        .checkout-page *,
+        .checkout-page *::before,
+        .checkout-page *::after {
+            box-sizing: border-box;
+        }
+
+        /* BARRA DE ETAPAS */
+        .checkout-steps {
+            max-width: 1180px;
+            margin: 22px auto 0;
+            padding: 0 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .step-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--ck-muted);
+            white-space: nowrap;
+        }
+
+        .step-pill .step-num {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #cbd5e1;
+            color: #fff;
+            font-size: 0.78rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .step-pill.active {
+            color: var(--ck-primary);
+        }
+
+        .step-pill.active .step-num {
+            background: var(--ck-accent);
+        }
+
+        .step-line {
+            flex: 1;
+            max-width: 70px;
+            height: 2px;
+            background: #cbd5e1;
+            border-radius: 2px;
+        }
+
+        /* GRID PRINCIPAL */
         .checkout-container {
-            max-width: 1200px; margin: 40px auto; padding: 0 20px;
-            display: grid; grid-template-columns: 2fr 1fr; gap: 30px;
+            max-width: 1180px;
+            margin: 18px auto 40px;
+            padding: 0 20px;
+            display: grid;
+            grid-template-columns: minmax(0, 1.75fr) minmax(320px, 1fr);
+            gap: 24px;
+            align-items: start;
+        }
+
+        .checkout-col-main {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            min-width: 0;
         }
 
         .checkout-card {
-            background: white; padding: 30px; border-radius: 12px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            background: #fff;
+            padding: 26px;
+            border-radius: 14px;
+            box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+            border: 1px solid rgba(226, 232, 240, 0.8);
         }
 
-        h2 { margin-bottom: 20px; font-size: 1.5rem; color: #2c3e50; border-bottom: 2px solid #eee; padding-bottom: 10px; }
-        
-        .form-group { margin-bottom: 20px; }
-        .form-group label { display: block; font-weight: bold; margin-bottom: 8px; color: #555; }
-        .form-row { display: flex; gap: 15px; } 
-        
-        input[type="text"], input[type="email"] {
-            width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 1rem; transition: 0.3s;
+        .card-heading {
+            margin: 0 0 18px;
+            font-size: 1.25rem;
+            color: var(--ck-primary);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid #f1f5f9;
         }
-        input:focus { border-color: #3498db; outline: none; }
 
-        /* ESTILO NOVO DA BUSCA DE CLIENTE */
+        .card-heading i {
+            color: var(--ck-accent);
+            font-size: 1.35rem;
+        }
+
+        /* FORMULÁRIOS */
+        .form-grid-ck {
+            display: grid;
+            grid-template-columns: repeat(12, minmax(0, 1fr));
+            gap: 14px;
+        }
+
+        .fg {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            grid-column: span 12;
+            min-width: 0;
+        }
+
+        .fg.col-6 { grid-column: span 6; }
+        .fg.col-4 { grid-column: span 4; }
+        .fg.col-5 { grid-column: span 5; }
+        .fg.col-7 { grid-column: span 7; }
+        .fg.col-8 { grid-column: span 8; }
+        .fg.col-9 { grid-column: span 9; }
+        .fg.col-3 { grid-column: span 3; }
+
+        .fg label {
+            font-weight: 700;
+            font-size: 0.86rem;
+            color: #334155;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+
+        .field-hint {
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: var(--ck-muted);
+        }
+
+        .field-hint.obrigatorio {
+            color: #d97706;
+        }
+
+        .checkout-page input[type="text"],
+        .checkout-page input[type="email"],
+        .checkout-page input[type="tel"],
+        .checkout-page select {
+            width: 100%;
+            min-height: 46px;
+            padding: 11px 13px;
+            border: 1.5px solid var(--ck-border);
+            border-radius: 9px;
+            font-size: 1rem; /* 16px evita zoom automático no iOS */
+            color: var(--ck-text);
+            background: #fff;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .checkout-page input:focus,
+        .checkout-page select:focus {
+            border-color: var(--ck-accent);
+            box-shadow: 0 0 0 3px rgba(230, 126, 34, 0.14);
+            outline: none;
+        }
+
+        /* BUSCA AFILIADO */
         .busca-box {
-            background: #e9f7ef; border: 1px solid #27ae60; padding: 15px; border-radius: 8px; margin-bottom: 25px;
+            background: var(--ck-success-soft);
+            border: 1.5px solid #86efac;
+            padding: 16px;
+            border-radius: 12px;
             display: none; /* Só aparece se for afiliado */
         }
-        .busca-row { display: flex; gap: 10px; align-items: flex-end; }
+
+        .busca-box h3 {
+            margin: 0 0 10px;
+            color: #15803d;
+            font-size: 0.95rem;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .busca-row {
+            display: flex;
+            gap: 10px;
+            align-items: stretch;
+        }
+
         .btn-buscar {
-            background: #27ae60; color: white; border: none; padding: 12px 20px; border-radius: 6px; cursor: pointer; font-weight: bold;
+            background: var(--ck-success);
+            color: #fff;
+            border: none;
+            padding: 0 18px;
+            min-height: 46px;
+            border-radius: 9px;
+            cursor: pointer;
+            font-weight: 700;
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
         }
-        .btn-buscar:hover { background: #219150; }
 
-        /* SEUS ESTILOS DE RESUMO E BOTÕES */
-        .order-summary-box h3 { font-size: 1.2rem; margin-bottom: 15px; }
-        .summary-item { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #f0f0f0; font-size: 0.95rem; }
-        .summary-item-list { max-height: 300px; overflow-y: auto; margin-bottom: 15px; padding-right: 5px; }
-        .summary-total { font-size: 1.4rem; font-weight: 800; color: #2c3e50; margin-top: 20px; display: flex; justify-content: space-between; border-top: 2px solid #eee; padding-top: 15px; }
+        .btn-buscar:hover {
+            background: #219150;
+        }
+
+        /* OPÇÕES DE PAGAMENTO (CARDS CLICÁVEIS) */
+        .pay-options {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .pay-option {
+            border: 1.5px solid var(--ck-border);
+            border-radius: 12px;
+            background: #fff;
+            transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+            overflow: hidden;
+        }
+
+        .pay-option.active {
+            border-color: var(--ck-blue);
+            background: #fcfdff;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.08);
+        }
+
+        .pay-option.active.pix-active {
+            border-color: var(--ck-success);
+            background: #fbfffc;
+            box-shadow: 0 0 0 3px rgba(39, 174, 96, 0.09);
+        }
+
+        .pay-option-head {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 16px;
+            cursor: pointer;
+            user-select: none;
+            margin: 0;
+        }
+
+        .pay-option-head input[type="radio"] {
+            width: 20px;
+            height: 20px;
+            accent-color: var(--ck-blue);
+            flex-shrink: 0;
+            cursor: pointer;
+            margin: 0;
+        }
+
+        .pay-option.pix-active .pay-option-head input[type="radio"] {
+            accent-color: var(--ck-success);
+        }
+
+        .pay-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+            flex-shrink: 0;
+        }
+
+        .pay-icon.pix {
+            background: #dcfce7;
+            color: #16a34a;
+        }
+
+        .pay-icon.card {
+            background: #dbeafe;
+            color: #2563eb;
+        }
+
+        .pay-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .pay-title {
+            display: block;
+            font-size: 1rem;
+            font-weight: 800;
+            color: var(--ck-primary);
+            line-height: 1.2;
+        }
+
+        .pay-sub {
+            display: block;
+            font-size: 0.8rem;
+            color: var(--ck-muted);
+            margin-top: 2px;
+        }
+
+        .pay-badge {
+            font-size: 0.72rem;
+            font-weight: 800;
+            padding: 4px 8px;
+            border-radius: 999px;
+            white-space: nowrap;
+        }
+
+        .pay-badge.pix {
+            background: #dcfce7;
+            color: #15803d;
+        }
+
+        .pay-badge.card {
+            background: #fff7ed;
+            color: #c2410c;
+        }
+
+        /* CONTEÚDO EXPANSÍVEL DO PIX */
+        .pay-body-pix {
+            padding: 0 16px 15px 48px;
+            font-size: 0.84rem;
+            color: #475569;
+            line-height: 1.45;
+        }
+
+        /* FORMULÁRIO TRANSPARENTE DO CARTÃO */
+        .card-transparente-box {
+            display: none;
+            padding: 16px;
+            border-top: 1px solid #e2e8f0;
+            background: #f8fafc;
+        }
+
+        .card-number-wrap {
+            position: relative;
+        }
+
+        .card-number-wrap input {
+            padding-right: 92px;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: 0.5px;
+        }
+
+        .card-brand-badge {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 0.72rem;
+            font-weight: 800;
+            color: #475569;
+            background: #e2e8f0;
+            padding: 4px 8px;
+            border-radius: 6px;
+            pointer-events: none;
+            text-transform: uppercase;
+        }
+
+        .card-brand-badge.known {
+            background: var(--ck-primary);
+            color: #fff;
+        }
+
+        /* PARCELAMENTO INTEGRADO */
+        #container-parcelas {
+            margin-top: 14px;
+            padding: 14px;
+            background: #fffbeb;
+            border: 1.5px solid #fcd34d;
+            border-radius: 10px;
+        }
+
+        #container-parcelas label {
+            font-size: 0.88rem;
+            color: #b45309;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 8px;
+            font-weight: 800;
+        }
+
+        #parcelas-select {
+            border-color: #f59e0b;
+            font-weight: 600;
+        }
+
+        #info-parcela {
+            margin-top: 9px;
+            font-weight: 800;
+            color: var(--ck-primary);
+            font-size: 0.94rem;
+            text-align: center;
+        }
+
+        /* CHECKBOX TITULAR */
+        .holder-check {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 14px;
+            font-size: 0.86rem;
+            color: #334155;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .holder-check input[type="checkbox"] {
+            width: 19px;
+            height: 19px;
+            accent-color: var(--ck-blue);
+            flex-shrink: 0;
+            cursor: pointer;
+        }
+
+        .box-titular-diferente {
+            display: none;
+            margin-top: 14px;
+            padding-top: 14px;
+            border-top: 1px dashed #cbd5e1;
+        }
+
+        .card-security-note {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            margin-top: 14px;
+            font-size: 0.78rem;
+            color: #64748b;
+        }
+
+        .card-security-note i {
+            color: var(--ck-success);
+            font-size: 1rem;
+            flex-shrink: 0;
+        }
+
+        /* RESUMO DO PEDIDO (SIDEBAR STICKY NO PC) */
+        .order-summary-box {
+            position: sticky;
+            top: 20px;
+        }
+
+        .order-summary-box h3 {
+            font-size: 1.2rem;
+            margin: 0 0 14px;
+            color: var(--ck-primary);
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f1f5f9;
+        }
+
+        .summary-item-list {
+            max-height: 290px;
+            overflow-y: auto;
+            margin-bottom: 12px;
+            padding-right: 4px;
+        }
+
+        .summary-item {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 0;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 0.92rem;
+            line-height: 1.35;
+        }
+
+        .summary-total {
+            font-size: 1.35rem;
+            font-weight: 800;
+            color: var(--ck-primary);
+            margin-top: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-top: 2px solid #e2e8f0;
+            padding-top: 14px;
+            gap: 10px;
+        }
+
         .btn-place-order {
-            width: 100%; padding: 15px; border: none; border-radius: 8px; font-size: 1.1rem; font-weight: bold;
-            cursor: pointer; transition: transform 0.2s; text-align: center; display: flex; align-items: center; justify-content: center; gap: 10px; color: white; margin-bottom: 10px;
+            width: 100%;
+            min-height: 52px;
+            padding: 14px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.05rem;
+            font-weight: 800;
+            cursor: pointer;
+            transition: transform 0.15s, opacity 0.15s;
+            text-align: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            color: #fff;
+            margin-bottom: 10px;
         }
-        .btn-place-order:hover { transform: translateY(-2px); opacity: 0.9; }
-        .back-link { display: block; text-align: center; margin-top: 15px; color: #7f8c8d; font-size: 0.9rem; }
 
-        @media (max-width: 768px) {
-            .checkout-container { display: flex; flex-direction: column; padding: 10px; margin-top: 20px; }
-            .form-row { flex-direction: column; gap: 15px; }
-            .checkout-card { padding: 20px; }
-            body { padding-top: 100px; } 
+        .btn-place-order:hover {
+            transform: translateY(-1px);
+            opacity: 0.94;
+        }
+
+        .btn-place-order:active {
+            transform: scale(0.98);
+        }
+
+        .trust-row {
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+            flex-wrap: wrap;
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px solid #f1f5f9;
+            font-size: 0.76rem;
+            color: var(--ck-muted);
+        }
+
+        .trust-row span {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .back-link {
+            display: block;
+            text-align: center;
+            margin-top: 12px;
+            color: #64748b;
+            font-size: 0.88rem;
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        .back-link:hover {
+            color: var(--ck-primary);
+            text-decoration: underline;
+        }
+
+        /* RESPONSIVO CELULAR */
+        @media (max-width: 860px) {
+            body {
+                padding-top: 90px;
+            }
+
+            .checkout-steps {
+                margin-top: 14px;
+                padding: 0 12px;
+                gap: 6px;
+            }
+
+            .step-pill {
+                font-size: 0.76rem;
+            }
+
+            .step-line {
+                max-width: 28px;
+            }
+
+            .checkout-container {
+                grid-template-columns: 1fr;
+                padding: 0 12px;
+                margin: 12px auto 32px;
+                gap: 14px;
+            }
+
+            .checkout-card {
+                padding: 18px 16px;
+                border-radius: 12px;
+            }
+
+            .card-heading {
+                font-size: 1.12rem;
+                margin-bottom: 14px;
+            }
+
+            .order-summary-box {
+                position: static;
+            }
+
+            .fg.col-6,
+            .fg.col-4,
+            .fg.col-5,
+            .fg.col-7,
+            .fg.col-8 {
+                grid-column: span 12;
+            }
+
+            /* Mantém pares curtos lado a lado no celular */
+            .fg.mob-8 { grid-column: span 8; }
+            .fg.mob-4 { grid-column: span 4; }
+            .fg.mob-9 { grid-column: span 9; }
+            .fg.mob-3 { grid-column: span 3; }
+            .fg.mob-6 { grid-column: span 6; }
+
+            .pay-option-head {
+                padding: 14px 12px;
+                gap: 10px;
+            }
+
+            .pay-badge {
+                display: none;
+            }
+
+            .pay-body-pix {
+                padding: 0 14px 14px 14px;
+            }
+
+            .card-transparente-box {
+                padding: 14px 12px;
+            }
         }
     </style>
 </head>
 <body>
 
-    <div id="barra-parceiro"></div> 
-    
+    <div id="barra-parceiro"></div>
+
     <header class="main-header">
         <div class="header-container">
             <a href="index.html" class="logo" style="display: flex; align-items: center; text-decoration: none;">
-                <img src="/images/vunn-icon.png" alt="VUNN Logo" style="height: 40px; margin-right: 10px;"> <span style="font-weight: 800; color: #2c3e50; font-size: 1.5rem;"></span><span style="color: #e67e22; font-size: 1.5rem;"></span>
+                <img src="/images/vunn-icon.png" alt="VUNN Logo" style="height: 40px;">
             </a>
-            <div style="font-size:0.9rem; color:#777;" class="desktop-only">
-                <i class="ph ph-lock-key"></i> Ambiente 100% Seguro
+            <div style="font-size:0.88rem; color:#475569; font-weight:600; display:flex; align-items:center; gap:6px;" class="desktop-only">
+                <i class="ph ph-lock-key" style="color:#27ae60; font-size:1.1rem;"></i> Ambiente 100% Seguro
             </div>
         </div>
     </header>
 
-    <div class="checkout-container">
-        
-        <div class="checkout-card">
-            
-            <div id="area-busca-afiliado" class="busca-box">
-                <h3 style="margin:0 0 10px 0; color:#27ae60; font-size:1rem;"><i class="ph ph-users"></i> Buscar Cliente Cadastrado</h3>
-                <div class="busca-row">
-                    <div style="flex:1;">
-                        <input type="text" id="doc-busca" placeholder="Digite CPF ou CNPJ..." style="border-color:#27ae60;">
+    <div class="checkout-page">
+
+        <div class="checkout-steps" aria-label="Etapas do pedido">
+            <div class="step-pill active"><span class="step-num">1</span> Entrega</div>
+            <div class="step-line"></div>
+            <div class="step-pill active"><span class="step-num">2</span> Pagamento</div>
+            <div class="step-line"></div>
+            <div class="step-pill"><span class="step-num">3</span> Confirmação</div>
+        </div>
+
+        <div class="checkout-container">
+
+            <!-- COLUNA ESQUERDA -->
+            <div class="checkout-col-main">
+
+                <!-- BUSCA DE CLIENTE (AFILIADO) -->
+                <div id="area-busca-afiliado" class="busca-box">
+                    <h3><i class="ph ph-users"></i> Buscar Cliente Cadastrado</h3>
+                    <div class="busca-row">
+                        <input type="text" id="doc-busca" placeholder="Digite CPF ou CNPJ..." inputmode="numeric" style="border-color:#27ae60;">
+                        <button type="button" class="btn-buscar" onclick="buscarClienteAuto()">
+                            <i class="ph ph-magnifying-glass"></i> Buscar
+                        </button>
                     </div>
-                    <button class="btn-buscar" onclick="buscarClienteAuto()">
-                        <i class="ph ph-magnifying-glass"></i> Buscar
-                    </button>
                 </div>
+
+                <form id="checkout-form" onsubmit="event.preventDefault();" style="display:flex; flex-direction:column; gap:20px;">
+
+                    <!-- CARD 1: DADOS DE ENTREGA -->
+                    <section class="checkout-card">
+                        <h2 class="card-heading"><i class="ph ph-map-pin"></i> Dados de Entrega</h2>
+
+                        <div class="form-grid-ck">
+                            <div class="fg col-6">
+                                <label for="nome_cliente">Nome Completo</label>
+                                <input type="text" id="nome_cliente" placeholder="Seu nome ou da Oficina" autocomplete="name" required>
+                            </div>
+
+                            <div class="fg col-6">
+                                <label for="input-doc-cliente">
+                                    CPF / CNPJ
+                                    <span class="field-hint" id="hint-doc">Para nota / cobrança</span>
+                                </label>
+                                <input type="text" id="input-doc-cliente" placeholder="000.000.000-00" inputmode="numeric" maxlength="18" oninput="mascaraDoc(this)">
+                            </div>
+
+                            <div class="fg col-6">
+                                <label for="input-telefone">Telefone / WhatsApp</label>
+                                <input type="tel" id="input-telefone" placeholder="(00) 99999-9999" autocomplete="tel" inputmode="tel" maxlength="15" oninput="mascaraTelefone(this)">
+                            </div>
+
+                            <div class="fg col-6">
+                                <label for="input-email-contato">
+                                    Email
+                                    <span class="field-hint" id="hint-email">Opcional no PIX</span>
+                                </label>
+                                <input type="email" id="input-email-contato" placeholder="email@exemplo.com" autocomplete="email">
+                            </div>
+
+                            <div class="fg col-4">
+                                <label for="cep">CEP</label>
+                                <input type="text" id="cep" placeholder="00000-000" inputmode="numeric" autocomplete="postal-code" maxlength="9" oninput="mascaraCEP(this)">
+                            </div>
+
+                            <div class="fg col-6 mob-8">
+                                <label for="rua">Endereço (Rua / Av)</label>
+                                <input type="text" id="rua" placeholder="Nome da Rua" autocomplete="street-address" required>
+                            </div>
+
+                            <div class="fg col-2 mob-4" style="grid-column: span 2;">
+                                <label for="numero">Número</label>
+                                <input type="text" id="numero" placeholder="Nº" required>
+                            </div>
+
+                            <div class="fg col-5">
+                                <label for="input-bairro">Bairro</label>
+                                <input type="text" id="input-bairro" placeholder="Bairro" required>
+                            </div>
+
+                            <div class="fg col-5 mob-9">
+                                <label for="input-cidade">Cidade</label>
+                                <input type="text" id="input-cidade" placeholder="Cidade" required>
+                            </div>
+
+                            <div class="fg col-2 mob-3" style="grid-column: span 2;">
+                                <label for="uf">UF</label>
+                                <input type="text" id="uf" placeholder="AL" maxlength="2" oninput="this.value = this.value.toUpperCase().replace(/[^A-Z]/g,'')" required>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- CARD 2: PAGAMENTO -->
+                    <section class="checkout-card">
+                        <h2 class="card-heading"><i class="ph ph-wallet"></i> Forma de Pagamento</h2>
+
+                        <div class="pay-options">
+
+                            <!-- OPÇÃO PIX -->
+                            <div class="pay-option pix-active active" id="option-pix">
+                                <label class="pay-option-head" for="pagamento-pix">
+                                    <input type="radio" name="pagamento" id="pagamento-pix" value="PIX" checked>
+                                    <span class="pay-icon pix"><i class="ph ph-qr-code"></i></span>
+                                    <span class="pay-info">
+                                        <span class="pay-title">PIX</span>
+                                        <span class="pay-sub">Aprovação imediata via QR Code ou Copia e Cola</span>
+                                    </span>
+                                    <span class="pay-badge pix">Na hora</span>
+                                </label>
+                                <div class="pay-body-pix" id="body-pix-info">
+                                    O QR Code e o código copia e cola aparecem aqui na tela logo após confirmar o pedido.
+                                </div>
+                            </div>
+
+                            <!-- OPÇÃO CARTÃO DE CRÉDITO (CHECKOUT TRANSPARENTE) -->
+                            <div class="pay-option" id="option-cartao">
+                                <label class="pay-option-head" for="pagamento-cartao">
+                                    <input type="radio" name="pagamento" id="pagamento-cartao" value="CARTAO">
+                                    <span class="pay-icon card"><i class="ph ph-credit-card"></i></span>
+                                    <span class="pay-info">
+                                        <span class="pay-title">Cartão de Crédito</span>
+                                        <span class="pay-sub">Pague aqui mesmo em até 12x</span>
+                                    </span>
+                                    <span class="pay-badge card">Até 12x</span>
+                                </label>
+
+                                <div class="card-transparente-box" id="box-cartao-transparente">
+
+                                    <div class="form-grid-ck">
+                                        <div class="fg">
+                                            <label for="card-number">Número do Cartão</label>
+                                            <div class="card-number-wrap">
+                                                <input type="text" id="card-number" placeholder="0000 0000 0000 0000" inputmode="numeric" autocomplete="cc-number" maxlength="19" oninput="aoDigitarNumeroCartao(this)">
+                                                <span class="card-brand-badge" id="card-brand-badge">Cartão</span>
+                                            </div>
+                                        </div>
+
+                                        <div class="fg">
+                                            <label for="card-holder-name">Nome impresso no cartão</label>
+                                            <input type="text" id="card-holder-name" placeholder="COMO ESTÁ NO CARTÃO" autocomplete="cc-name" oninput="this.value = this.value.toUpperCase()">
+                                        </div>
+
+                                        <div class="fg col-6 mob-6">
+                                            <label for="card-expiry">Validade (MM/AA)</label>
+                                            <input type="text" id="card-expiry" placeholder="MM/AA" inputmode="numeric" autocomplete="cc-exp" maxlength="5" oninput="mascaraValidade(this)">
+                                        </div>
+
+                                        <div class="fg col-6 mob-6">
+                                            <label for="card-cvv">CVV</label>
+                                            <input type="text" id="card-cvv" placeholder="123" inputmode="numeric" autocomplete="cc-csc" maxlength="4" oninput="this.value = this.value.replace(/\D/g,'').slice(0,4)">
+                                        </div>
+                                    </div>
+
+                                    <!-- PARCELAMENTO (MANTENDO OS MESMOS IDs E VALORES) -->
+                                    <div id="container-parcelas" style="display:none;">
+                                        <label for="parcelas-select">
+                                            <i class="ph ph-calculator"></i> Opções de Parcelamento
+                                        </label>
+
+                                        <select id="parcelas-select" onchange="if (typeof atualizarSimulacaoParcelas === 'function') atualizarSimulacaoParcelas();">
+                                            <option value="1">1x À Vista (Sem Juros)</option>
+                                            <option value="2">2x Sem Juros</option>
+                                            <option value="3">3x (c/ Juros)</option>
+                                            <option value="4">4x (c/ Juros)</option>
+                                            <option value="5">5x (c/ Juros)</option>
+                                            <option value="6">6x (c/ Juros)</option>
+                                            <option value="7">7x (c/ Juros)</option>
+                                            <option value="8">8x (c/ Juros)</option>
+                                            <option value="9">9x (c/ Juros)</option>
+                                            <option value="10">10x (c/ Juros)</option>
+                                            <option value="11">11x (c/ Juros)</option>
+                                            <option value="12">12x (c/ Juros)</option>
+                                        </select>
+
+                                        <div id="info-parcela"></div>
+                                    </div>
+
+                                    <!-- DADOS DO TITULAR DO CARTÃO -->
+                                    <label class="holder-check" for="card-mesmo-titular">
+                                        <input type="checkbox" id="card-mesmo-titular" checked onchange="toggleTitularCartao()">
+                                        Os dados do titular do cartão são os mesmos da entrega
+                                    </label>
+
+                                    <div class="box-titular-diferente" id="box-titular-diferente">
+                                        <div class="form-grid-ck">
+                                            <div class="fg col-6">
+                                                <label for="holder-name">Nome completo do titular</label>
+                                                <input type="text" id="holder-name" placeholder="Nome do dono do cartão">
+                                            </div>
+                                            <div class="fg col-6">
+                                                <label for="holder-doc">CPF / CNPJ do titular</label>
+                                                <input type="text" id="holder-doc" placeholder="000.000.000-00" inputmode="numeric" maxlength="18" oninput="mascaraDoc(this)">
+                                            </div>
+                                            <div class="fg col-6">
+                                                <label for="holder-email">Email do titular</label>
+                                                <input type="email" id="holder-email" placeholder="email@titular.com">
+                                            </div>
+                                            <div class="fg col-6">
+                                                <label for="holder-phone">Telefone do titular</label>
+                                                <input type="tel" id="holder-phone" placeholder="(00) 99999-9999" inputmode="tel" maxlength="15" oninput="mascaraTelefone(this)">
+                                            </div>
+                                            <div class="fg col-6 mob-6">
+                                                <label for="holder-cep">CEP da fatura</label>
+                                                <input type="text" id="holder-cep" placeholder="00000-000" inputmode="numeric" maxlength="9" oninput="mascaraCEP(this)">
+                                            </div>
+                                            <div class="fg col-6 mob-6">
+                                                <label for="holder-numero">Nº da residência</label>
+                                                <input type="text" id="holder-numero" placeholder="Nº">
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="card-security-note">
+                                        <i class="ph ph-shield-check"></i>
+                                        <span>Seus dados são criptografados e enviados direto ao Asaas. Não armazenamos os dados do seu cartão.</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+                    </section>
+
+                </form>
             </div>
-            <h2><i class="ph ph-map-pin"></i> Dados de Entrega</h2>
-            
-            <form id="checkout-form" onsubmit="event.preventDefault();">
-                <div class="form-row">
-                    <div class="form-group" style="flex:1">
-                        <label>Nome Completo</label>
-                        <input type="text" id="nome_cliente" placeholder="Seu nome ou da Oficina" required>
-                    </div>
-                    <div class="form-group" style="flex:1">
-                        <label>CPF / CNPJ</label>
-                        <input type="text" id="input-doc-cliente" placeholder="Apenas números">
-                    </div>
-                    <div class="form-group" style="flex:1">
-                         <label>Email (Opcional)</label>
-                         <input type="email" id="input-email-contato" placeholder="email@exemplo.com">
-                    </div>
+
+            <!-- COLUNA DIREITA: RESUMO DO PEDIDO -->
+            <aside class="checkout-card order-summary-box">
+                <h3>Resumo do Pedido</h3>
+
+                <div class="summary-item-list"></div>
+
+                <div class="summary-total">
+                    <span>Total a Pagar</span>
+                    <span id="cart-total">R$ 0,00</span>
                 </div>
 
-                <div class="form-row">
-                    <div class="form-group" style="flex: 1;">
-                        <label>CEP</label>
-                        <input type="text" id="cep" placeholder="00000-000" maxlength="9">
-                    </div>
+                <div id="container-botoes-dinamicos" style="margin-top: 20px;"></div>
 
-                    <div class="form-group" style="flex: 1;">
-                        <label>Telefone / Zap</label>
-                        <input type="text" id="input-telefone" placeholder="(DD) 99999-9999">
-                    </div>
+                <a href="cart.html" class="back-link"><i class="ph ph-arrow-left"></i> Voltar ao Carrinho</a>
+
+                <div class="trust-row">
+                    <span><i class="ph ph-lock-key"></i> Conexão Segura</span>
+                    <span><i class="ph ph-shield-check"></i> Processado via Asaas</span>
                 </div>
-
-                <div class="form-row">
-                    <div class="form-group" style="flex: 3;">
-                        <label>Endereço (Rua/Av)</label>
-                        <input type="text" id="rua" placeholder="Nome da Rua" required>
-                    </div>
-                    <div class="form-group" style="flex: 1;">
-                        <label>Número</label>
-                        <input type="text" id="numero" placeholder="Nº" required>
-                    </div>
-                </div>
-
-                <div class="form-group">
-                    <label>Bairro</label>
-                    <input type="text" id="input-bairro" placeholder="Bairro" required>
-                </div>
-
-                <div class="form-row">
-                    <div class="form-group" style="flex: 3;">
-                        <label>Cidade</label>
-                        <input type="text" id="input-cidade" placeholder="Cidade" required>
-                    </div>
-                    <div class="form-group" style="flex: 1;">
-                        <label>UF</label>
-                        <input type="text" id="uf" placeholder="Ex: SP" maxlength="2" required>
-                    </div>
-                </div>
-
-
-                <div style="margin-top: 30px;">
-    <h2><i class="ph ph-credit-card"></i> Pagamento</h2>
-    <div style="background:#f9f9f9; padding:20px; border:1px solid #ddd; border-radius:8px;">
-        
-        <div style="margin-bottom: 15px;">
-            <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-                <input type="radio" name="pagamento" id="pagamento-pix" checked style="width: 18px; height: 18px;">
-                <span style="font-weight: bold;">PIX (Aprovação na hora)</span>
-            </label>
-        </div>
-
-        <div style="margin-bottom: 15px;">
-            <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-                <input type="radio" name="pagamento" id="pagamento-cartao" value="CARTAO" onclick="toggleParcelas()" style="width: 18px; height: 18px;">
-                <span style="font-weight: bold;">Cartão de Crédito</span>
-            </label>
+            </aside>
 
         </div>
-
-        <p style="font-size:0.8rem; color:#888; margin-top: 15px; border-top: 1px solid #eee; padding-top: 10px;">
-            * Selecione o método desejado para gerar a cobrança correta.
-        </p>
-    </div>
-</div>
-            </form>
-        </div>
-
-        <div class="checkout-card order-summary-box">
-            <h3>Seu Pedido</h3>
-            
-            <div class="summary-item-list"></div>
-
-            <div class="summary-total">
-                <span>Total a Pagar</span>
-                <span id="cart-total">R$ 0,00</span>
-            </div>
-
-            <div id="container-botoes-dinamicos" style="margin-top: 25px;"></div>
-
-            <div id="container-parcelas" style="display:none; margin-top: 20px; padding: 15px; background: #fff8e1; border: 1px dashed #f1c40f; border-radius: 8px;">
-            <label style="font-size: 0.9rem; color: #d35400; display:block; margin-bottom:5px; font-weight:bold;">
-                <i class="ph ph-credit-card"></i> Opções de Parcelamento:
-            </label>
-            
-            <select id="parcelas-select" onchange="atualizarSimulacaoParcelas()" style="width: 100%; padding: 10px; border-radius: 5px; border: 1px solid #f39c12; font-size: 1rem; background: #fff;">
-                <option value="1">1x À Vista (Sem Juros)</option>
-                <option value="2">2x Sem Juros</option>
-                <option value="3">3x (c/ Juros)</option>
-                <option value="4">4x (c/ Juros)</option>
-                <option value="5">5x (c/ Juros)</option>
-                <option value="6">6x (c/ Juros)</option>
-                <option value="7">7x (c/ Juros)</option>
-                <option value="8">8x (c/ Juros)</option>
-                <option value="9">9x (c/ Juros)</option>
-                <option value="10">10x (c/ Juros)</option>
-                <option value="11">11x (c/ Juros)</option>
-                <option value="12">12x (c/ Juros)</option>
-            </select>
-
-            <div id="info-parcela" style="margin-top: 10px; font-weight: bold; color: #2c3e50; font-size: 0.95rem; text-align:center;"></div>
-        </div>
-
-            <a href="cart.html" class="back-link">Voltar ao Carrinho</a>
-        </div>
-
     </div>
 
     <script>
+        function obterTokenAfiliadoCheckout() {
+            try {
+                const raw = localStorage.getItem('afiliadoLogado');
+                if (raw) {
+                    const obj = JSON.parse(raw);
+                    if (obj && obj.token) return obj.token;
+                }
+            } catch (_) {}
+            return localStorage.getItem('afiliadoToken');
+        }
+
         document.addEventListener("DOMContentLoaded", () => {
-            const token = localStorage.getItem('afiliadoToken');
-            if(token) {
+            const token = obterTokenAfiliadoCheckout();
+            if (token) {
                 document.getElementById('area-busca-afiliado').style.display = 'block';
 
-                // 🟢 NOVO: Verifica se veio de uma restauração de orçamento
-        const docRestaurado = localStorage.getItem('tempClienteDoc');
-        if (docRestaurado) {
-            // Preenche o campo de busca
-            document.getElementById('doc-busca').value = docRestaurado;
-            
-            // Executa a busca automaticamente
-            setTimeout(() => {
-                buscarClienteAuto();
-                // Limpa para não ficar buscando toda vez que der F5
-                localStorage.removeItem('tempClienteDoc');
-            }, 500);
+                const docRestaurado = localStorage.getItem('tempClienteDoc');
+                if (docRestaurado) {
+                    document.getElementById('doc-busca').value = docRestaurado;
+                    setTimeout(() => {
+                        buscarClienteAuto();
+                        localStorage.removeItem('tempClienteDoc');
+                    }, 500);
+                }
             }
 
-            }
+            sincronizarVisualPagamento(false);
         });
 
         async function buscarClienteAuto() {
             const doc = document.getElementById('doc-busca').value;
-            const token = localStorage.getItem('afiliadoToken');
-            
-            // Ajuste a URL se necessário (ex: 'http://localhost:3000' ou deixe vazio se for produção)
-            const API_BASE = ''; 
+            const token = obterTokenAfiliadoCheckout();
+            const API_BASE = '';
 
-            if(!doc) return alert("Digite o CPF/CNPJ para buscar.");
+            if (!doc) return alert("Digite o CPF/CNPJ para buscar.");
 
             const btn = document.querySelector('.btn-buscar');
             btn.innerText = '...';
@@ -266,23 +957,17 @@
                 });
                 const data = await res.json();
 
-                if(data.found) {
+                if (data.found) {
                     const c = data.cliente;
-                    
-                    // PREENCHE OS CAMPOS
-                    // Note que estou usando os IDs que adicionei/mantive no HTML acima
-                    if(document.getElementById('nome_cliente')) document.getElementById('nome_cliente').value = c.nome;
-                    if(document.getElementById('rua')) document.getElementById('rua').value = c.endereco || '';
-                    
-                    // Campos novos com IDs que adicionei
-                    if(document.getElementById('input-telefone')) document.getElementById('input-telefone').value = c.telefone || '';
-                    if(document.getElementById('input-email-contato')) document.getElementById('input-email-contato').value = c.email || '';
-                    
+                    if (document.getElementById('nome_cliente')) document.getElementById('nome_cliente').value = c.nome || '';
+                    if (document.getElementById('rua')) document.getElementById('rua').value = c.endereco || '';
+                    if (document.getElementById('input-telefone')) document.getElementById('input-telefone').value = c.telefone || '';
+                    if (document.getElementById('input-email-contato')) document.getElementById('input-email-contato').value = c.email || '';
                     alert("✅ Cliente encontrado! Dados preenchidos.");
                 } else {
                     alert("❌ Cliente não encontrado. Verifique se cadastrou na sua Dashboard.");
                 }
-            } catch(e) {
+            } catch (e) {
                 console.error(e);
                 alert("Erro ao buscar.");
             } finally {
@@ -291,58 +976,239 @@
             }
         }
 
-        // Garante que o sistema perceba a mudança de PIX para Cartão
-document.addEventListener('change', (e) => {
-    if (e.target.name === 'pagamento') {
-        console.log("Forma de pagamento alterada para:", e.target.id);
-    }
-});
+        // --- MÁSCARAS ---
+        function mascaraCEP(el) {
+            let v = el.value.replace(/\D/g, '').slice(0, 8);
+            if (v.length > 5) v = v.replace(/^(\d{5})(\d)/, '$1-$2');
+            el.value = v;
+        }
 
+        function mascaraTelefone(el) {
+            let v = el.value.replace(/\D/g, '').slice(0, 11);
+            if (v.length > 10) {
+                v = v.replace(/^(\d{2})(\d{5})(\d{4})$/, '($1) $2-$3');
+            } else if (v.length > 6) {
+                v = v.replace(/^(\d{2})(\d{4})(\d{0,4})$/, '($1) $2-$3');
+            } else if (v.length > 2) {
+                v = v.replace(/^(\d{2})(\d{0,5})$/, '($1) $2');
+            }
+            el.value = v;
+        }
+
+        function mascaraDoc(el) {
+            let v = el.value.replace(/\D/g, '').slice(0, 14);
+            if (v.length <= 11) {
+                v = v.replace(/(\d{3})(\d)/, '$1.$2')
+                     .replace(/(\d{3})(\d)/, '$1.$2')
+                     .replace(/(\d{3})(\d{1,2})$/, '$1-$2');
+            } else {
+                v = v.replace(/^(\d{2})(\d)/, '$1.$2')
+                     .replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3')
+                     .replace(/\.(\d{3})(\d)/, '.$1/$2')
+                     .replace(/(\d{4})(\d)/, '$1-$2');
+            }
+            el.value = v;
+        }
+
+        function mascaraValidade(el) {
+            let v = el.value.replace(/\D/g, '').slice(0, 4);
+            if (v.length >= 3) v = v.slice(0, 2) + '/' + v.slice(2);
+            el.value = v;
+        }
+
+        function detectarBandeira(numLimpo) {
+            if (/^4/.test(numLimpo)) return 'Visa';
+            if (/^(5[1-5]|2[2-7])/.test(numLimpo)) return 'Mastercard';
+            if (/^3[47]/.test(numLimpo)) return 'Amex';
+            if (/^(606282|3841)/.test(numLimpo)) return 'Hipercard';
+            if (/^(4011|4312|4389|4514|4576|5041|5066|5090|6277|6362|6363|6504|6505|6516|6550)/.test(numLimpo)) return 'Elo';
+            return '';
+        }
+
+        function aoDigitarNumeroCartao(el) {
+            const num = el.value.replace(/\D/g, '').slice(0, 16);
+            el.value = num.replace(/(\d{4})(?=\d)/g, '$1 ');
+
+            const badge = document.getElementById('card-brand-badge');
+            const bandeira = detectarBandeira(num);
+            if (badge) {
+                badge.textContent = bandeira || 'Cartão';
+                badge.classList.toggle('known', Boolean(bandeira));
+            }
+        }
+
+        function validarLuhn(numero) {
+            const digits = numero.replace(/\D/g, '');
+            if (digits.length < 13 || digits.length > 19) return false;
+            let soma = 0;
+            let dobrar = false;
+            for (let i = digits.length - 1; i >= 0; i--) {
+                let d = parseInt(digits[i], 10);
+                if (dobrar) {
+                    d *= 2;
+                    if (d > 9) d -= 9;
+                }
+                soma += d;
+                dobrar = !dobrar;
+            }
+            return soma % 10 === 0;
+        }
+
+        // --- TOGGLE VISUAL PIX vs CARTÃO ---
+        function sincronizarVisualPagamento(dispararScript = true) {
+            const radioCartao = document.getElementById('pagamento-cartao');
+            const optPix = document.getElementById('option-pix');
+            const optCartao = document.getElementById('option-cartao');
+            const bodyPix = document.getElementById('body-pix-info');
+            const boxCartao = document.getElementById('box-cartao-transparente');
+            const containerParcelas = document.getElementById('container-parcelas');
+            const hintEmail = document.getElementById('hint-email');
+            const hintDoc = document.getElementById('hint-doc');
+
+            const isCartao = Boolean(radioCartao && radioCartao.checked);
+
+            optPix.classList.toggle('active', !isCartao);
+            optPix.classList.toggle('pix-active', !isCartao);
+            optCartao.classList.toggle('active', isCartao);
+
+            if (bodyPix) bodyPix.style.display = isCartao ? 'none' : 'block';
+            if (boxCartao) boxCartao.style.display = isCartao ? 'block' : 'none';
+            if (containerParcelas) containerParcelas.style.display = isCartao ? 'block' : 'none';
+
+            if (hintEmail) {
+                hintEmail.textContent = isCartao ? 'Obrigatório no cartão' : 'Opcional no PIX';
+                hintEmail.classList.toggle('obrigatorio', isCartao);
+            }
+            if (hintDoc) {
+                hintDoc.textContent = isCartao ? 'Obrigatório no cartão' : 'Para nota / cobrança';
+                hintDoc.classList.toggle('obrigatorio', isCartao);
+            }
+
+            if (dispararScript && typeof window.toggleParcelas === 'function') {
+                window.toggleParcelas();
+            } else if (isCartao && typeof window.atualizarSimulacaoParcelas === 'function') {
+                window.atualizarSimulacaoParcelas();
+            }
+        }
+
+        function toggleTitularCartao() {
+            const mesmo = document.getElementById('card-mesmo-titular').checked;
+            document.getElementById('box-titular-diferente').style.display = mesmo ? 'none' : 'block';
+        }
+
+        document.addEventListener('change', (e) => {
+            if (e.target.name === 'pagamento') {
+                sincronizarVisualPagamento(true);
+            }
+        });
+
+        // --- HELPER PRONTO PARA ENVIAR AO SCRIPT.JS / ASAAS ---
+        window.obterDadosCartaoCheckout = function () {
+            const number = (document.getElementById('card-number').value || '').replace(/\D/g, '');
+            const holderName = (document.getElementById('card-holder-name').value || '').trim();
+            const expiryRaw = (document.getElementById('card-expiry').value || '').replace(/\D/g, '');
+            const ccv = (document.getElementById('card-cvv').value || '').replace(/\D/g, '');
+            const parcelas = parseInt(document.getElementById('parcelas-select').value || '1', 10);
+
+            if (!validarLuhn(number)) {
+                return { valido: false, erro: 'Número do cartão inválido. Confira os dígitos.' };
+            }
+            if (holderName.length < 3) {
+                return { valido: false, erro: 'Informe o nome impresso no cartão.' };
+            }
+            if (expiryRaw.length !== 4) {
+                return { valido: false, erro: 'Informe a validade do cartão no formato MM/AA.' };
+            }
+
+            const mes = parseInt(expiryRaw.slice(0, 2), 10);
+            const ano = parseInt('20' + expiryRaw.slice(2, 4), 10);
+            const agora = new Date();
+            const mesAtual = agora.getMonth() + 1;
+            const anoAtual = agora.getFullYear();
+
+            if (mes < 1 || mes > 12 || ano < anoAtual || (ano === anoAtual && mes < mesAtual)) {
+                return { valido: false, erro: 'A validade do cartão está vencida ou inválida.' };
+            }
+            if (ccv.length < 3 || ccv.length > 4) {
+                return { valido: false, erro: 'Informe o código de segurança (CVV) válido.' };
+            }
+
+            const mesmoTitular = document.getElementById('card-mesmo-titular').checked;
+            const hName = (mesmoTitular ? document.getElementById('nome_cliente').value : document.getElementById('holder-name').value).trim();
+            const hDoc = (mesmoTitular ? document.getElementById('input-doc-cliente').value : document.getElementById('holder-doc').value).replace(/\D/g, '');
+            const hEmail = (mesmoTitular ? document.getElementById('input-email-contato').value : document.getElementById('holder-email').value).trim();
+            const hPhone = (mesmoTitular ? document.getElementById('input-telefone').value : document.getElementById('holder-phone').value).replace(/\D/g, '');
+            const hCep = (mesmoTitular ? document.getElementById('cep').value : document.getElementById('holder-cep').value).replace(/\D/g, '');
+            const hNumero = (mesmoTitular ? document.getElementById('numero').value : document.getElementById('holder-numero').value).trim();
+
+            if (hName.length < 3) return { valido: false, erro: 'Informe o nome completo do titular do cartão.' };
+            if (hDoc.length !== 11 && hDoc.length !== 14) return { valido: false, erro: 'Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido para o cartão.' };
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(hEmail)) return { valido: false, erro: 'Informe um email válido para pagamento no cartão.' };
+            if (hPhone.length < 10) return { valido: false, erro: 'Informe um telefone válido com DDD.' };
+            if (hCep.length !== 8) return { valido: false, erro: 'Informe um CEP válido com 8 dígitos.' };
+            if (!hNumero) return { valido: false, erro: 'Informe o número do endereço.' };
+
+            return {
+                valido: true,
+                parcelas,
+                creditCard: {
+                    holderName,
+                    number,
+                    expiryMonth: String(mes).padStart(2, '0'),
+                    expiryYear: String(ano),
+                    ccv
+                },
+                creditCardHolderInfo: {
+                    name: hName,
+                    email: hEmail,
+                    cpfCnpj: hDoc,
+                    postalCode: hCep,
+                    addressNumber: hNumero,
+                    phone: hPhone
+                }
+            };
+        };
     </script>
 
-    <script src="script.js"></script> 
+    <script src="script.js?v=7"></script>
 
-    <div id="modal-pix" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); display:none; justify-content:center; align-items:center; z-index:9999;">
-    <div style="background:white; padding:30px; border-radius:10px; max-width:400px; width:90%; text-align:center;">
-        <h3 style="color:#27ae60; margin-top:0;">✅ Pedido Gerado!</h3>
-        <p style="color:#666;">Escaneie o QR Code abaixo para pagar:</p>
-        
-        <img id="pix-img" src="" alt="QR Code Pix" style="max-width:250px; display:block; margin:10px auto; border:1px solid #eee;">
-        
-        <p style="font-size:0.9rem; margin-top:15px; color:#555;">Ou copie o código:</p>
-        
-        <div class="copia-cola" id="pix-cola" style="background:#f8f9fa; padding:10px; border:1px dashed #ccc; word-break:break-all; font-family:monospace; font-size:0.8rem; margin-top:10px; color:#333;">...</div>
-        
-        <button onclick="copiarCodigo()" style="margin-top:10px; padding:8px 15px; background:#3498db; color:white; border:none; border-radius:4px; cursor:pointer; font-weight:bold;">
-            <i class="ph ph-copy"></i> Copiar Código
-        </button>
+    <!-- MODAL PIX -->
+    <div id="modal-pix" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); display:none; justify-content:center; align-items:center; z-index:9999; padding:12px;">
+        <div style="background:white; padding:26px 22px; border-radius:12px; max-width:420px; width:100%; text-align:center;">
+            <h3 style="color:#27ae60; margin-top:0;">✅ Pedido Gerado!</h3>
+            <p style="color:#666;">Escaneie o QR Code abaixo para pagar:</p>
 
-        <a id="btn-link-pagamento" href="#" target="_blank" style="display:none; margin-top:10px; padding:10px 15px; background:#8e44ad; color:white; text-decoration:none; border-radius:4px; font-weight:bold; display:block;">
-            <i class="ph ph-credit-card"></i> Pagar com Cartão / Boleto
-        </a>
+            <img id="pix-img" src="" alt="QR Code Pix" style="max-width:240px; width:100%; display:block; margin:10px auto; border:1px solid #eee; border-radius:8px;">
 
-        <div style="margin-top:25px; border-top:1px solid #eee; padding-top:15px;">
-            <button onclick="window.location.href='index.html'" style="background:#bdc3c7; color:white; border:none; padding:10px 20px; border-radius:5px; cursor:pointer; font-weight:bold;">
-                Fechar e Voltar à Loja
+            <p style="font-size:0.9rem; margin-top:14px; color:#555;">Ou copie o código:</p>
+
+            <div class="copia-cola" id="pix-cola" style="background:#f8f9fa; padding:10px; border:1px dashed #ccc; word-break:break-all; font-family:monospace; font-size:0.8rem; margin-top:8px; color:#333; border-radius:6px;">...</div>
+
+            <button type="button" onclick="copiarCodigo()" style="margin-top:12px; width:100%; min-height:46px; padding:10px 15px; background:#3498db; color:white; border:none; border-radius:8px; cursor:pointer; font-weight:bold; font-size:0.95rem;">
+                <i class="ph ph-copy"></i> Copiar Código PIX
             </button>
+
+            <a id="btn-link-pagamento" href="#" target="_blank" style="display:none; margin-top:10px; padding:12px 15px; background:#8e44ad; color:white; text-decoration:none; border-radius:8px; font-weight:bold;">
+                <i class="ph ph-credit-card"></i> Pagar com Cartão / Boleto
+            </a>
+
+            <div style="margin-top:20px; border-top:1px solid #eee; padding-top:14px;">
+                <button type="button" onclick="window.location.href='index.html'" style="background:#94a3b8; color:white; border:none; padding:11px 22px; border-radius:8px; cursor:pointer; font-weight:bold;">
+                    Fechar e Voltar à Loja
+                </button>
+            </div>
         </div>
     </div>
-</div>
 
-<div id="modal-estoque-erro" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); display:none; justify-content:center; align-items:center; z-index:10000;">
-    <div style="background:white; padding:30px; border-radius:12px; max-width:450px; width:90%; text-align:center; box-shadow: 0 10px 25px rgba(0,0,0,0.5);">
-        <div style="font-size:3rem; color:#e74c3c; margin-bottom:10px;"><i class="ph ph-warning-octagon"></i></div>
-        
-        <h3 style="color:#c0392b; margin-top:0;">Ops! Estoque Insuficiente</h3>
-        
-        <p id="msg-estoque-detalhe" style="color:#555; line-height:1.5; font-size:1rem;">
-            Verificamos o estoque agora e infelizmente o item <strong>X</strong> acabou de esgotar.
-        </p>
-
-        <div id="box-acao-estoque" style="margin-top:25px; padding-top:20px; border-top:1px solid #eee;">
-            </div>
+    <!-- MODAL ESTOQUE -->
+    <div id="modal-estoque-erro" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); display:none; justify-content:center; align-items:center; z-index:10000; padding:12px;">
+        <div style="background:white; padding:26px 22px; border-radius:12px; max-width:450px; width:100%; text-align:center; box-shadow: 0 10px 25px rgba(0,0,0,0.5);">
+            <div style="font-size:3rem; color:#e74c3c; margin-bottom:10px;"><i class="ph ph-warning-octagon"></i></div>
+            <h3 style="color:#c0392b; margin-top:0;">Ops! Estoque Insuficiente</h3>
+            <p id="msg-estoque-detalhe" style="color:#555; line-height:1.5; font-size:1rem;"></p>
+            <div id="box-acao-estoque" style="margin-top:22px; padding-top:18px; border-top:1px solid #eee;"></div>
+        </div>
     </div>
-</div>
 
 </body>
 </html>
